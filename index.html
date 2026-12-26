@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>OM CAM CARE v1.6 – Job Booking, Billing, Day Book & Inventory</title>
+ <title>OM CAM CARE v1.7.0 – Job Booking, Billing, Day Book & Inventory</title>
  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -197,7 +197,7 @@
  <div class="w-14 h-14 mx-auto rounded-2xl bg-white/10 flex items-center justify-center mb-3 border border-white/20">
  <i data-lucide="camera" class="w-7 h-7 text-white"></i>
  </div>
- <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.6.2</span></h1>
+ <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.7.0</span></h1>
  <p class="text-xs text-blue-200 mt-1">Camera Repair Service · जॉब बुकिंग व डिलीवरी मैनेजमेंट</p>
  </div>
  <form id="login-form" class="p-7 space-y-4">
@@ -239,7 +239,7 @@
  <i data-lucide="camera" class="w-5 h-5"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.6.2</span></div>
+ <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.0</span></div>
  <div class="text-[11px] text-blue-200 truncate">Job & Delivery System</div>
  </div>
  </div>
@@ -262,7 +262,7 @@
  <i data-lucide="camera" class="w-4 h-4"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.6.2</span></div>
+ <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.0</span></div>
  <div class="text-[10px] text-blue-200 truncate" id="mobile-header-subtitle">Dashboard</div>
  </div>
  </div>
@@ -370,7 +370,7 @@
  'DELIVERED – UNREPAIRED': { label: 'Delivered – Unrepaired', hi: 'बिना रिपेयर वापसी', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500' }
  };
 
- const APP_VERSION = 'v1.6.2';
+ const APP_VERSION = 'v1.7.0';
  const DEFAULT_SETTINGS = {
  businessName: 'OM CAM CARE',
  tagline: 'Camera Repair Service',
@@ -953,7 +953,7 @@
  <div class="flex flex-wrap items-center gap-2">
  <span class="font-bold text-xs text-brand-900 bg-brand-50 px-2 py-0.5 rounded">${esc(j.id)}</span>
  ${statusBadge(j.status)}
- <span class="text-[11px] text-slate-400">Due: ${formatDate(j.expectedDeliveryDate)}</span>
+ <span class="text-[11px] ${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? 'text-emerald-700 font-semibold' : 'text-slate-400'}">${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `Delivered: ${formatDateTime(DB.deliveries[j.id].deliveredAt)}` : `Due: ${formatDate(j.expectedDeliveryDate)}`}</span>
  </div>
  <div class="text-sm font-semibold text-slate-800 mt-1">${esc(cust.name)} <span class="text-slate-400 font-normal text-xs">· ${esc(cust.mobile)}</span></div>
  <div class="text-xs text-slate-500 truncate">${esc(j.brand)} ${esc(j.model)} — ${esc(j.complaint)}</div>
@@ -1001,23 +1001,23 @@
  <button type="button" onclick="clearBookingDraftAndReset()" class="text-rose-700 font-semibold hover:underline">Clear Form / नया फ़ॉर्म</button>
  </div>
  <form id="booking-form" class="space-y-5">
- <!-- Section A: Booking Info -->
- <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
- <h2 class="text-xs font-bold uppercase tracking-wider text-brand-800 mb-3 flex items-center gap-1.5">
- <i data-lucide="calendar" class="w-4 h-4"></i> 1. Booking Information
- </h2>
- <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
- <div>
- <label class="block text-xs font-semibold text-slate-600 mb-1">Job ID (Automatic)</label>
- <input id="bk-job-id" type="text" readonly value="${nextId}" class="w-full bg-brand-50 border border-brand-100 rounded-lg px-3 py-2 text-sm font-bold text-brand-900" />
+ <!-- Section A: Booking Info (Auto-Locked / Non-Editable) -->
+ <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+ <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+ <div class="flex items-center gap-2">
+ <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-400"></i>
+ <span class="font-bold uppercase tracking-wider text-brand-800">1. Booking Info (Auto):</span>
  </div>
- <div>
- <label class="block text-xs font-semibold text-slate-600 mb-1">Booking Date *</label>
- <input id="bk-date" type="date" required value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <div class="flex flex-wrap items-center gap-3">
+ <div class="bg-brand-50 border border-brand-100 rounded-lg px-3 py-1.5">
+ <span class="text-slate-500">Job ID:</span> <strong class="text-brand-900">${nextId}</strong>
+ <input id="bk-job-id" type="hidden" value="${nextId}" />
  </div>
- <div>
- <label class="block text-xs font-semibold text-slate-600 mb-1">Expected Delivery Date *</label>
- <input id="bk-due" type="date" required value="${defaultDue}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+ <span class="text-slate-500">Booking Date:</span> <strong class="text-slate-800">${formatDate(today)}</strong>
+ <input id="bk-date" type="hidden" value="${today}" />
+ </div>
+ <input id="bk-due" type="hidden" value="${defaultDue}" />
  </div>
  </div>
  </div>
@@ -1031,18 +1031,25 @@
  <span class="text-[11px] text-slate-400">Type name or mobile to search existing customer</span>
  </div>
 
- <div class="relative mb-4">
+ <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 mb-3">
+ <div class="relative flex-1">
  <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
  <input id="bk-cust-search" type="text" autocomplete="off"
  placeholder="Search existing customer by Name or Mobile (पुराना ग्राहक खोजें)..."
  class="w-full pl-9 pr-3 py-2 border border-slate-200 bg-slate-50 rounded-lg text-sm" />
- <div id="bk-cust-suggestions" class="hidden mt-2 bg-slate-50 border border-slate-200 rounded-xl shadow-sm max-h-56 overflow-y-auto divide-y divide-slate-200"></div>
  </div>
+ <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 shrink-0">
+ <input id="bk-prev-check" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-brand-900 accent-amber-600" />
+ <span class="text-xs font-bold text-amber-950 whitespace-nowrap">Previous Repair Complaint / शिकायत</span>
+ </label>
+ </div>
+ <div id="bk-cust-suggestions" class="hidden mb-3 bg-slate-50 border border-slate-200 rounded-xl shadow-sm max-h-56 overflow-y-auto divide-y divide-slate-200"></div>
+ <div id="bk-prev-matches" class="hidden mb-3 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2"></div>
 
- <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+ <div id="bk-cust-fields-wrap" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Customer Name / ग्राहक का नाम *</label>
- <input id="bk-cust-name" type="text" required placeholder="e.g. Rajesh Verma" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <input id="bk-cust-name" spellcheck="true" type="text" required placeholder="e.g. Rajesh Verma" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
  </div>
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Mobile Number / मोबाइल नंबर *</label>
@@ -1050,24 +1057,21 @@
  </div>
  <div class="sm:col-span-2">
  <label class="block text-xs font-semibold text-slate-600 mb-1">Address / पता *</label>
- <input id="bk-cust-address" type="text" required placeholder="Customer address" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
- </div>
- </div>
- <div id="bk-cust-selected-pill" class="hidden mt-3 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center justify-between">
- <span id="bk-cust-selected-text"></span>
- <button type="button" onclick="clearSelectedBookingCustomer()" class="underline font-semibold ml-2">New Customer</button>
+ <input id="bk-cust-address" spellcheck="true" type="text" required placeholder="Customer address" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
  </div>
  </div>
 
+ </div>
+
  <!-- Section C: Device Info (No device type field per requirement) -->
- <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+ <div id="bk-device-section" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
  <h2 class="text-xs font-bold uppercase tracking-wider text-brand-800 mb-3 flex items-center gap-1.5">
  <i data-lucide="camera" class="w-4 h-4"></i> 3. Device Information / डिवाइस विवरण
  </h2>
  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Brand / ब्रांड *</label>
- <input id="bk-brand" type="text" required list="brand-list" placeholder="e.g. Sony, Canon, Nikon" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <input id="bk-brand" spellcheck="true" type="text" required list="brand-list" placeholder="e.g. Sony, Canon, Nikon" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
  <datalist id="brand-list">
  <option value="Sony"></option><option value="Canon"></option><option value="Nikon"></option>
  <option value="Fujifilm"></option><option value="Panasonic"></option><option value="Sigma"></option>
@@ -1076,7 +1080,7 @@
  </div>
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Model / मॉडल *</label>
- <input id="bk-model" type="text" required placeholder="e.g. A7 III / 24-70mm f/2.8" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <input id="bk-model" spellcheck="true" type="text" required placeholder="e.g. A7 III / 24-70mm f/2.8" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
  </div>
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Serial Number (Optional)</label>
@@ -1086,17 +1090,17 @@
  </div>
 
  <!-- Section D: Repair Info -->
- <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+ <div id="bk-repair-section" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
  <h2 class="text-xs font-bold uppercase tracking-wider text-brand-800 flex items-center gap-1.5">
  <i data-lucide="wrench" class="w-4 h-4"></i> 4. Repair Information / समस्या व अनुमानित खर्च
  </h2>
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Customer Complaint / समस्या विवरण *</label>
- <textarea id="bk-complaint" rows="2" required placeholder="Describe the problem reported by the customer..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+ <textarea id="bk-complaint" spellcheck="true" rows="2" required placeholder="Describe the problem reported by the customer..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
  </div>
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Accessories Received / साथ में प्राप्त सामान</label>
- <input id="bk-accessories" type="text" placeholder="e.g. Body cap, 1 battery, charger, strap, lens hood" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <input id="bk-accessories" spellcheck="true" type="text" placeholder="e.g. Body cap, 1 battery, charger, strap, lens hood" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
  </div>
  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
  <div>
@@ -1135,14 +1139,7 @@
  </div>
  </div>
 
- <!-- Optional Previous Repair Complaint Checkbox -->
- <div class="pt-3 border-t border-slate-100">
- <label class="inline-flex items-center gap-2 cursor-pointer select-none">
- <input id="bk-prev-check" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-brand-900" />
- <span class="text-xs font-semibold text-slate-700">Previous Repair Complaint / पिछली रिपेयर की शिकायत</span>
- </label>
- <div id="bk-prev-matches" class="hidden mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2"></div>
- </div>
+
  </div>
 
  <!-- Section E: Internal Physical Condition Photos -->
@@ -1157,7 +1154,7 @@
  </div>
  <div>
  <label class="block text-xs font-semibold text-slate-600 mb-1">Condition / Damage Note (scratches, dents, LCD cracks etc.)</label>
- <input id="bk-cond-note" type="text" placeholder="e.g. Small scratch on side grip, dust inside lens..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <input id="bk-cond-note" spellcheck="true" type="text" placeholder="e.g. Small scratch on side grip, dust inside lens..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
  </div>
  <div class="flex flex-wrap gap-2">
  <button type="button" onclick="openLiveCamera()" class="px-3.5 py-2 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm">
@@ -1208,9 +1205,59 @@
  saveBookingDraft();
  }
 
+
+ function selectPreviousComplaintJob(jobId) {
+ state.bookingPrevJobId = jobId;
+ const prevJob = DB.jobs.find(j => j.id === jobId);
+ if (!prevJob) return;
+ const prevCust = getCustomer(prevJob.customerId);
+ state.bookingSelectedCustomerId = prevCust.id || null;
+
+ // Auto-fill all fields silently behind the scenes
+ const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+ setVal('bk-cust-name', prevCust.name || '');
+ setVal('bk-cust-mobile', prevCust.mobile || '');
+ setVal('bk-cust-address', prevCust.address || '');
+ setVal('bk-brand', prevJob.brand || '');
+ setVal('bk-model', prevJob.model || '');
+ setVal('bk-serial', prevJob.serialNumber || '');
+ setVal('bk-complaint', prevJob.complaint || '');
+ setVal('bk-accessories', prevJob.accessories || '');
+ setVal('bk-est-min', 0);
+ setVal('bk-est-max', 0);
+ setVal('bk-advance', 0);
+ const hcChk = document.getElementById('bk-handling-enabled');
+ if (hcChk) { hcChk.checked = false; toggleBookingHandlingCharge(); }
+ setVal('bk-handling-charge', 0);
+
+ togglePrevComplaintUI(true);
+ saveBookingDraft();
+ toast(`Complaint linked: ${prevJob.id} (${prevJob.brand} ${prevJob.model})`);
+ }
+
+ function togglePrevComplaintUI(hideSections) {
+ const isChecked = Boolean(document.getElementById('bk-prev-check')?.checked);
+ const active = hideSections && isChecked && Boolean(state.bookingPrevJobId);
+
+ const custWrap = document.getElementById('bk-cust-fields-wrap');
+ const devSec = document.getElementById('bk-device-section');
+ const repSec = document.getElementById('bk-repair-section');
+ if (custWrap) custWrap.classList.toggle('hidden', active);
+ if (devSec) devSec.classList.toggle('hidden', active);
+ if (repSec) repSec.classList.toggle('hidden', active);
+
+ // Disable required validation on hidden fields so Save & Generate Receiving PDF works directly
+ ['bk-cust-name', 'bk-cust-mobile', 'bk-cust-address', 'bk-brand', 'bk-model', 'bk-complaint', 'bk-est-min', 'bk-est-max'].forEach(id => {
+ const el = document.getElementById(id);
+ if (!el) return;
+ if (active) el.removeAttribute('required');
+ else el.setAttribute('required', 'required');
+ });
+ }
+
  function clearSelectedBookingCustomer() {
  state.bookingSelectedCustomerId = null;
- document.getElementById('bk-cust-selected-pill').classList.add('hidden');
+ // pill removed in v1.6.7
  document.getElementById('bk-cust-name').value = '';
  document.getElementById('bk-cust-mobile').value = '';
  document.getElementById('bk-cust-address').value = '';
@@ -1227,9 +1274,7 @@
  document.getElementById('bk-cust-address').value = c.address;
  document.getElementById('bk-cust-suggestions').classList.add('hidden');
  document.getElementById('bk-cust-search').value = '';
- const pill = document.getElementById('bk-cust-selected-pill');
- document.getElementById('bk-cust-selected-text').textContent = `Existing customer linked: ${c.name} (${c.mobile})`;
- pill.classList.remove('hidden');
+ // pill removed in v1.6.7
  if (document.getElementById('bk-prev-check').checked) updatePrevComplaintMatches();
  saveBookingDraft();
  }
@@ -1241,6 +1286,7 @@
  if (!checked) {
  box.classList.add('hidden');
  state.bookingPrevJobId = '';
+ togglePrevComplaintUI(false);
  return;
  }
  box.classList.remove('hidden');
@@ -1267,9 +1313,9 @@
  <div class="space-y-1.5">
  ${matches.map(m => `
  <label class="flex items-start gap-2 bg-white border border-amber-200 rounded-lg p-2 cursor-pointer text-xs">
- <input type="radio" name="prev-job-link" value="${esc(m.id)}" ${state.bookingPrevJobId === m.id ? 'checked' : ''} onchange="state.bookingPrevJobId='${esc(m.id)}'" class="mt-0.5" />
+ <input type="radio" name="prev-job-link" value="${esc(m.id)}" ${state.bookingPrevJobId === m.id ? 'checked' : ''} onchange="selectPreviousComplaintJob('${esc(m.id)}')" class="mt-0.5" />
  <div>
- <div class="font-bold text-brand-900">${esc(m.id)} · ${esc(m.brand)} ${esc(m.model)} <span class="font-normal text-slate-400">(${formatDate(m.bookingDate)})</span></div>
+ <div class="font-bold text-brand-900">${esc(m.id)} · ${esc(m.brand)} ${esc(m.model)} <span class="font-normal text-slate-500">(Booked: ${formatDate(m.bookingDate)}${DB.deliveries[m.id]?.deliveredAt ? ` · <strong class="text-emerald-700">Delivered: ${formatDate(DB.deliveries[m.id].deliveredAt)}</strong>` : ''})</span></div>
  <div class="text-slate-600">${esc(m.complaint)}</div>
  </div>
  </label>
@@ -1335,12 +1381,12 @@
  if (prevCheck && draft.prevCheck) {
  prevCheck.checked = true;
  updatePrevComplaintMatches();
+ if (state.bookingPrevJobId) togglePrevComplaintUI(true);
  }
  if (state.bookingSelectedCustomerId) {
  const c = getCustomer(state.bookingSelectedCustomerId);
  if (c && c.id) {
- document.getElementById('bk-cust-selected-text').textContent = `Existing customer linked: ${c.name} (${c.mobile})`;
- document.getElementById('bk-cust-selected-pill')?.classList.remove('hidden');
+ // pill removed in v1.6.7
  }
  }
  document.getElementById('bk-draft-banner')?.classList.remove('hidden');
@@ -1557,7 +1603,7 @@
  <th class="py-3 px-4">Customer</th>
  <th class="py-3 px-4">Device</th>
  <th class="py-3 px-4">Booking Date</th>
- <th class="py-3 px-4">Expected Delivery</th>
+ <th class="py-3 px-4">Expected / Delivered Date</th>
  <th class="py-3 px-4">Status</th>
  <th class="py-3 px-4 text-right">Action</th>
  </tr>
@@ -1575,7 +1621,7 @@
  </td>
  <td class="py-3 px-4 text-xs text-slate-700">${esc(j.brand)} ${esc(j.model)}</td>
  <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">${formatDate(j.bookingDate)}</td>
- <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">${formatDate(j.expectedDeliveryDate)}</td>
+ <td class="py-3 px-4 text-xs whitespace-nowrap">${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `<span class="font-semibold text-emerald-700">${formatDateTime(DB.deliveries[j.id].deliveredAt)}</span>` : `<span class="text-slate-600">${formatDate(j.expectedDeliveryDate)}</span>`}</td>
  <td class="py-3 px-4">${statusBadge(j.status)}</td>
  <td class="py-3 px-4 text-right whitespace-nowrap">
  <button onclick="openSlipModal('${j.id}')" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 mr-1" title="Receiving Slip PDF">
@@ -1611,7 +1657,7 @@
  </div>
  <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
  <span>Booked: ${formatDate(j.bookingDate)}</span>
- <span>Due: ${formatDate(j.expectedDeliveryDate)}</span>
+ <span>${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `<strong class="text-emerald-700">Delivered: ${formatDateTime(DB.deliveries[j.id].deliveredAt)}</strong>` : `Due: ${formatDate(j.expectedDeliveryDate)}`}</span>
  </div>
  <div class="flex gap-2 pt-1">
  <button onclick="openSlipModal('${j.id}')" class="flex-1 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1">
@@ -1660,18 +1706,16 @@
  <form id="form-inspection" class="space-y-3">
  <div>
  <label class="block text-xs font-bold text-slate-800 mb-1.5">Assign to Engineer / किस इंजीनियर को दिया जा रहा है *</label>
- ${(() => {
- const staffEngineers = (DB.settings.staffList || []).filter(s => s.role === 'Engineer' || s.role === 'Admin');
- const allNames = staffEngineers.map(s => s.name);
- return allNames.length ? `
- <select id="insp-engineer-select" onchange="if(this.value!=='__OTHER__') document.getElementById('insp-engineer').value=this.value;" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm mb-2">
- <option value="">-- Select Engineer from Team --</option>
- ${allNames.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}
- <option value="__OTHER__">Other / अन्य नाम लिखें...</option>
- </select>
- ` : '';
- })()}
- <input id="insp-engineer" type="text" required value="${esc(job.assignedEngineer || '')}" placeholder="इंजीनियर का नाम लिखें (e.g. Rahul / Owner)" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm font-semibold" />
+ <div class="relative">
+ <input id="insp-engineer" type="text" required autocomplete="off" spellcheck="true" lang="en,hi"
+ value="${esc(job.assignedEngineer || '')}"
+ oninput="showEngineerSuggestions(this.value)"
+ onfocus="showEngineerSuggestions(this.value)"
+ placeholder="पहला अक्षर लिखें (जैसे: r या R) — टीम से तुरंत नाम दिखेगा..."
+ class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm font-semibold" />
+ <div id="insp-engineer-suggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
+ </div>
+ <p class="text-[11px] text-slate-500 mt-1">पहला अक्षर टाइप करें (बड़ा या छोटा), नीचे लिस्ट में नाम क्लिक करके चुनें।</p>
  </div>
  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
  <span class="text-xs text-slate-500">Assigned Date (Auto): <strong>${formatDate(todayISO())}</strong></span>
@@ -1694,15 +1738,21 @@
  <div class="flex items-center gap-2 text-amber-900 font-bold text-sm">
  <i data-lucide="indian-rupee" class="w-4 h-4"></i> Estimate & Customer Approval (एस्टिमेट और मंजूरी)
  </div>
+ <div class="flex flex-wrap items-center gap-2">
+ <button type="button" onclick="openCallLogModal('${job.id}', 'ESTIMATE')"
+ class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm">
+ <i data-lucide="phone-call" class="w-3.5 h-3.5"></i> Call Customer
+ </button>
  <button type="button" onclick="shareEstimateOnWhatsApp('${job.id}')"
  class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Share Final Estimate on WA
  </button>
  </div>
+ </div>
  ${job.assignedEngineer ? `<div class="text-xs bg-white border border-amber-200 rounded-lg px-3 py-1.5 text-slate-700">👨‍🔧 Assigned Engineer: <strong class="text-brand-900">${esc(job.assignedEngineer)}</strong></div>` : ''}
  <div>
  <label class="block text-xs font-bold text-amber-950 mb-1">Inspection Findings / क्या खराबी मिली</label>
- <textarea id="est-findings" rows="2" placeholder="जाँच में क्या खराबी मिली, यहाँ लिखें..." class="w-full border border-amber-300 bg-white rounded-lg px-3 py-2 text-sm">${esc(insp?.findings || '')}</textarea>
+ <textarea id="est-findings" spellcheck="true" rows="2" placeholder="जाँच में क्या खराबी मिली, यहाँ लिखें..." class="w-full border border-amber-300 bg-white rounded-lg px-3 py-2 text-sm">${esc(insp?.findings || '')}</textarea>
  </div>
  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
  <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
@@ -1722,6 +1772,11 @@
  class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-emerald-800" />
  <div class="text-[10px] text-slate-500 mt-0.5">खाली छोड़ने पर Final Estimate ही मंजूर होगा</div>
  </div>
+ </div>
+ <div class="bg-white border border-amber-200 rounded-xl p-3">
+ <label class="block text-amber-950 font-bold mb-1 text-xs">Estimated Time / लगभग समय (e.g. 2 दिन, 3-4 घंटे, कल शाम तक)</label>
+ <input id="est-time" type="text" value="${esc(est?.estimatedTime || '')}" placeholder="उदाहरण: 2 दिन / कल शाम तक / 4-5 दिन"
+ class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-800" />
  </div>
  <div>
  <div class="text-xs font-semibold text-slate-700 mb-2">Customer Approval Status:</div>
@@ -1761,14 +1816,10 @@
  </div>
  <form id="form-repair" class="space-y-3">
  <div>
- <label class="block text-xs font-semibold text-slate-700 mb-1">Actual Repair Work Done *</label>
- <textarea id="rep-work" rows="2" required placeholder="Describe actual repair work completed..." class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm"></textarea>
+ <label class="block text-xs font-semibold text-slate-700 mb-1">Actual Repair Work Done &amp; Parts Used *</label>
+ <textarea id="rep-work" spellcheck="true" rows="2" required placeholder="क्या खराबी ठीक हुई और कौन से पार्ट्स बदले/लगे..." class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm"></textarea>
  </div>
- <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
- <div>
- <label class="block text-xs font-semibold text-slate-700 mb-1">Parts Used (Customer / Notes)</label>
- <input id="rep-parts" type="text" placeholder="e.g. Flex cable, shutter unit" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
- </div>
+ <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
  <label class="block text-xs font-semibold text-slate-700 mb-1">Repair Amount (₹) *</label>
  <input id="rep-amount" type="number" min="0" required value="${esc(defaultAmt)}" oninput="updateRepairGstPreview()" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm font-semibold" />
@@ -1806,7 +1857,7 @@
  </div>
  <div>
  <label class="block text-xs font-semibold text-slate-700 mb-1">Technician Remarks (Optional)</label>
- <input id="rep-remarks" type="text" placeholder="Testing notes or precautions..." class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
+ <input id="rep-remarks" spellcheck="true" type="text" placeholder="Testing notes or precautions..." class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
  </div>
  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
  <span class="text-xs text-slate-500">Completion Date (Auto): <strong>${formatDate(todayISO())}</strong></span>
@@ -1860,7 +1911,11 @@
  ? `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✅ Link Ready</span>`
  : `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">⚠️ Settings में लिंक डालें</span>`}
  </label>
- <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+ <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+ <button type="button" onclick="openCallLogModal('${job.id}', 'READY')"
+ class="py-3 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+ <i data-lucide="phone-call" class="w-4 h-4"></i> Call Customer
+ </button>
  <button type="button" onclick="sendReadyMessageWithOptionalReview('${job.id}')"
  class="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
  <i data-lucide="message-circle" class="w-4 h-4"></i> Send Ready WA
@@ -1954,7 +2009,7 @@
  <div><div class="text-slate-400">Address</div><div class="font-semibold text-slate-800 mt-0.5">${esc(cust.address)}</div></div>
  <div><div class="text-slate-400">Device</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.brand)} ${esc(job.model)}</div></div>
  <div><div class="text-slate-400">Serial Number</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.serialNumber)}</div></div>
- <div><div class="text-slate-400">Booking / Due Date</div><div class="font-semibold text-slate-800 mt-0.5">${formatDate(job.bookingDate)} → ${formatDate(job.expectedDeliveryDate)}</div></div>
+ <div><div class="text-slate-400">${(job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED) ? 'Booking / Delivered Date' : 'Booking / Due Date'}</div><div class="font-semibold text-slate-800 mt-0.5">${formatDate(job.bookingDate)} → ${(job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED) && del?.deliveredAt ? `<span class="text-emerald-700">${formatDateTime(del.deliveredAt)}</span>` : formatDate(job.expectedDeliveryDate)}</div></div>
  <div class="sm:col-span-2 md:col-span-3"><div class="text-slate-400">Complaint</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.complaint)}</div></div>
  <div class="sm:col-span-2"><div class="text-slate-400">Accessories Received</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.accessories || 'None')}</div></div>
  <div><div class="text-slate-400">Initial Estimate</div><div class="font-semibold text-slate-800 mt-0.5">${formatINR(job.initialEstMin)} – ${formatINR(job.initialEstMax)}</div></div>
@@ -2044,6 +2099,8 @@
  const job = DB.jobs.find(j => j.id === jobId);
  if (!job) return;
  const cust = getCustomer(job.customerId);
+ const estFindings = (document.getElementById('est-findings')?.value || '').trim();
+ const estTime = (document.getElementById('est-time')?.value || '').trim();
  const rawEst = document.getElementById('est-final-estimate')?.value?.trim() ?? '';
  const rawAgreed = document.getElementById('est-final-amount')?.value?.trim() ?? '';
  const finalEstNum = rawEst !== '' ? Number(rawEst) : (DB.estimates[jobId]?.finalEstimate ?? '');
@@ -2054,30 +2111,32 @@
  document.getElementById('est-final-estimate')?.focus();
  return;
  }
- // Save latest estimate values before opening WhatsApp
+ // Save findings + estimate values before opening WhatsApp
+ if (estFindings) {
+ const prevInsp = DB.inspections[job.id] || { jobId: job.id, date: todayISO() };
+ DB.inspections[job.id] = { ...prevInsp, findings: estFindings };
+ }
  DB.estimates[jobId] = {
  jobId,
  initialMin: job.initialEstMin,
  initialMax: job.initialEstMax,
  finalEstimate: finalEstNum,
  finalAgreed: finalAgreedNum,
+ estimatedTime: estTime,
  approvalStatus: DB.estimates[jobId]?.approvalStatus || 'WAITING',
  updatedAt: new Date().toISOString()
  };
  saveDB();
- const s = DB.settings;
- const msg = [
- `*${s.businessName} – ${s.tagline}*`,
- `📍 ${s.address || ''}`,
- `📞 ${(s.phone || '+91 91940 11213').trim()}`,
- `━━━━━━━━━━━━━━━━━━━━`,
- `नमस्कार *${cust.name}*,`,
- `आपके उपकरण *${job.brand} ${job.model}* (Job ID: *${job.id}*) की जाँच पूरी हो गई है।`,
- `💰 *फाइनल रिपेयर खर्च (Final Estimate): ${formatINR(amtToSend)}*`,
- `कृपया रिपेयर शुरू करने के लिए अपनी मंजूरी (Approve / Reject) बताएं।`,
+ const faultText = estFindings || DB.inspections[jobId]?.findings || job.complaint || 'जाँच उपरांत बताया गया';
+ const lines = [
+ `नमस्कार *${cust.name}*, (Job ID: *${job.id}*)`,
+ `🔧 *खराबी / प्रॉब्लम:* ${faultText}`,
+ `💰 *फाइनल प्राइस:* ${formatINR(amtToSend)}`,
+ `⏳ *लगभग समय (Estimated Time):* ${estTime || 'जल्द से जल्द'}`,
+ `कृपया रिपेयर के लिए अपनी मंजूरी बताएं: *Approve (Yes / No)*`,
  `धन्यवाद!`
- ].join('\n');
- window.location.href = waLink(cust.mobile, msg);
+ ];
+ window.location.href = waLink(cust.mobile, lines.join('\n'));
  }
 
  function saveEstimate(jobId, approvalStatus) {
@@ -2102,6 +2161,7 @@
  initialMax: job.initialEstMax,
  finalEstimate: finalEstNum,
  finalAgreed: parsedAgreed,
+ estimatedTime: (document.getElementById('est-time')?.value || '').trim(),
  approvalStatus,
  updatedAt: new Date().toISOString()
  };
@@ -2237,7 +2297,7 @@
  return `
  <div class="fade-in max-w-4xl mx-auto space-y-5">
  <div>
- <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.6.2</span></h1>
+ <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.7.0</span></h1>
  <p class="text-xs text-slate-500 mt-0.5">Configure shop details, central Terms & Conditions, staff login, WhatsApp API & data backup.</p>
  </div>
 
@@ -2314,7 +2374,7 @@
  <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
  <div class="flex flex-wrap items-center justify-between gap-2">
  <h2 class="text-xs font-bold uppercase tracking-wider text-brand-900">Team / Staff Logins (रिसेप्शनिस्ट व इंजीनियर)</h2>
- <button type="button" onclick="addStaffMember()" class="px-3 py-1.5 rounded-lg bg-brand-900 text-white text-[11px] font-bold">+ Add Staff</button>
+ <button type="button" onclick="openAddStaffModal()" class="px-3 py-1.5 rounded-lg bg-brand-900 text-white text-[11px] font-bold">+ Add Staff</button>
  </div>
  <p class="text-[11px] text-slate-500">नॉन-एडमिन स्टाफ को Inventory में <strong>Edit / Delete</strong> या <strong>Fresh Start</strong> की अनुमति नहीं होगी।</p>
  ${(DB.settings.staffList || []).length === 0 ? `<div class="text-xs text-slate-400">अभी कोई अतिरिक्त स्टाफ नहीं जुड़ा है।</div>` : `
@@ -2598,6 +2658,14 @@
  </div>
 
  <div class="space-y-2 text-xs">
+ ${job.linkedPreviousJobId ? (() => {
+ const prevDel = DB.deliveries[job.linkedPreviousJobId];
+ const prevJob = DB.jobs.find(x => x.id === job.linkedPreviousJobId);
+ const prevDelTxt = prevDel?.deliveredAt ? formatDate(prevDel.deliveredAt) : (prevJob ? formatDate(prevJob.bookingDate) : '—');
+ return `<div class="bg-amber-50 border border-amber-300 rounded-lg p-3 text-amber-950">
+ <span class="font-bold">⚠️ Previous Repair Complaint (पुरानी शिकायत):</span> Old Job ID: <strong>${esc(job.linkedPreviousJobId)}</strong> · पिछली डिलीवरी तारीख: <strong>${prevDelTxt}</strong>
+ </div>`;
+ })() : ''}
  <div class="bg-white border border-slate-200 rounded-lg p-3">
  <span class="font-bold text-brand-900">Reported Complaint:</span> ${esc(job.complaint)}
  </div>
@@ -2649,6 +2717,7 @@
  `• Brand & Model: ${job.brand} ${job.model}`,
  `• Serial No.: ${job.serialNumber || '—'}`,
  `• Complaint: ${job.complaint}`,
+ ...(job.linkedPreviousJobId ? [`• Old Job Ref: *${job.linkedPreviousJobId}* (Delivered: ${DB.deliveries[job.linkedPreviousJobId]?.deliveredAt ? formatDate(DB.deliveries[job.linkedPreviousJobId].deliveredAt) : '—'})`] : []),
  `• Accessories: ${job.accessories || 'None'}`,
  ``,
  `*💰 अनुमानित खर्च व भुगतान*`,
@@ -2722,6 +2791,14 @@
  y += 8; doc.line(40, y, 555, y);
  y += 18;
  doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+ if (job.linkedPreviousJobId) {
+ const prevDel = DB.deliveries[job.linkedPreviousJobId];
+ const prevDelTxt = prevDel?.deliveredAt ? formatDate(prevDel.deliveredAt) : 'N/A';
+ doc.setFont('helvetica', 'bold');
+ doc.text(`Previous Repair Complaint — Old Job ID: ${job.linkedPreviousJobId} (Delivered: ${prevDelTxt})`, 40, y);
+ y += 16;
+ doc.setFont('helvetica', 'normal');
+ }
  const compLines = doc.splitTextToSize(`Complaint: ${job.complaint}`, 510);
  doc.text(compLines, 40, y);
  y += compLines.length * 14 + 8;
@@ -3869,6 +3946,86 @@
  renderApp();
  }
 
+
+ function openAddStaffModal() {
+ if (!isAdmin()) { toast('सिर्फ़ Admin ही स्टाफ जोड़ सकते हैं।', 'error'); return; }
+ let m = document.getElementById('modal-add-staff');
+ if (!m) {
+ m = document.createElement('div');
+ m.id = 'modal-add-staff';
+ m.className = 'fixed inset-0 z-50 bg-slate-900/65 flex items-center justify-center p-4 overflow-y-auto';
+ document.body.appendChild(m);
+ }
+ m.innerHTML = `
+ <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+ <div class="bg-brand-900 text-white px-5 py-3.5 flex items-center justify-between">
+ <div class="font-bold text-sm flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i> Add New Staff / नया स्टाफ जोड़ें</div>
+ <button type="button" onclick="document.getElementById('modal-add-staff').classList.add('hidden')" class="p-1 rounded hover:bg-white/10">✕</button>
+ </div>
+ <form onsubmit="saveNewStaffFromModal(event)" class="p-5 space-y-3 text-xs">
+ <div>
+ <label class="block font-semibold text-slate-700 mb-1">Full Name / पूरा नाम *</label>
+ <input id="stf-name" type="text" required spellcheck="true" placeholder="जैसे: Rahul Verma" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ </div>
+ <div>
+ <label class="block font-semibold text-slate-700 mb-1">Role / पद *</label>
+ <select id="stf-role" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold">
+ <option value="Engineer">Engineer (इंजीनियर)</option>
+ <option value="Receptionist">Receptionist (रिसेप्शनिस्ट)</option>
+ <option value="Admin">Admin (एडमिन)</option>
+ </select>
+ </div>
+ <div>
+ <label class="block font-semibold text-slate-700 mb-1">Login User ID (छोटा, बिना स्पेस के) *</label>
+ <input id="stf-user" type="text" required autocomplete="off" placeholder="जैसे: rahul" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ </div>
+ <div>
+ <label class="block font-semibold text-slate-700 mb-1">Password / PIN *</label>
+ <input id="stf-pin" type="text" required autocomplete="off" placeholder="जैसे: 4321" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
+ </div>
+ <div class="flex justify-end gap-2 pt-2">
+ <button type="button" onclick="document.getElementById('modal-add-staff').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 font-semibold">Cancel</button>
+ <button type="submit" class="px-5 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-bold">Save Staff</button>
+ </div>
+ </form>
+ </div>
+ `;
+ m.classList.remove('hidden');
+ if (window.lucide) lucide.createIcons();
+ setTimeout(() => document.getElementById('stf-name')?.focus(), 50);
+ }
+
+ function saveNewStaffFromModal(e) {
+ e.preventDefault();
+ if (!isAdmin()) return;
+ const name = (document.getElementById('stf-name')?.value || '').trim();
+ const role = document.getElementById('stf-role')?.value || 'Engineer';
+ const user = (document.getElementById('stf-user')?.value || '').trim();
+ const pin = (document.getElementById('stf-pin')?.value || '').trim();
+
+ if (!name || !user || !pin) {
+ toast('कृपया नाम, User ID और PIN तीनों भरें।', 'error');
+ return;
+ }
+ if (!Array.isArray(DB.settings.staffList)) DB.settings.staffList = [];
+ const exists = user === DB.settings.staffUser || DB.settings.staffList.some(x => (x.user || '').toLowerCase() === user.toLowerCase());
+ if (exists) {
+ toast('यह User ID पहले से मौजूद है! दूसरा नाम चुनें।', 'error');
+ return;
+ }
+ DB.settings.staffList.push({
+ id: 'STF-' + Date.now(),
+ name,
+ role: ['Admin', 'Receptionist', 'Engineer'].includes(role) ? role : 'Engineer',
+ user,
+ pin
+ });
+ saveDB();
+ document.getElementById('modal-add-staff')?.classList.add('hidden');
+ toast(`स्टाफ "${name}" (${role}) सफलतापूर्वक जुड़ गया!`);
+ renderApp();
+ }
+
  function addStaffMember() {
  if (!isAdmin()) return;
  const name = prompt('Staff Full Name (जैसे: Rahul Verma):');
@@ -4667,7 +4824,7 @@
  });
 
  const workDone = document.getElementById('rep-work').value.trim();
- const partsUsed = document.getElementById('rep-parts').value.trim();
+ const partsUsed = (document.getElementById('rep-parts')?.value || '').trim();
  const internalNote = (document.getElementById('rep-internal-note')?.value || '').trim();
  const summaryParts = selectedParts.map(p => `${p.qty}x ${p.name}`).join(', ');
  const internalPartsUsed = [summaryParts, internalNote].filter(Boolean).join(' | ');
@@ -5445,7 +5602,7 @@ function jsonResponse(obj) {
  </div>
  <div>
  <label class="block font-bold text-slate-700 mb-1">क्या खराबी थी (Fault Found) *</label>
- <textarea id="id-fault" rows="2" required placeholder="क्या खराबी थी, संक्षेप में लिखें..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+ <textarea id="id-fault" spellcheck="true" rows="2" required placeholder="क्या खराबी थी, संक्षेप में लिखें..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
  </div>
  <div>
  <label class="block font-bold text-slate-700 mb-1">Last Final Price (₹) *</label>
@@ -5453,7 +5610,7 @@ function jsonResponse(obj) {
  </div>
  <div>
  <label class="block font-bold text-slate-700 mb-1">Technician Note (Optional)</label>
- <textarea id="id-note" rows="2" placeholder="इंजीनियर नोट / क्या काम किया..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+ <textarea id="id-note" spellcheck="true" rows="2" placeholder="इंजीनियर नोट / क्या काम किया..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
  </div>
  <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2">यह बटन बीच के सारे स्टेटस छोड़कर सीधे <strong>OTP डिलीवरी</strong> पर ले जाएगा (Same-Day Repair &amp; Deliver)।</p>
  <div class="flex justify-end gap-2 pt-1">
@@ -5490,6 +5647,176 @@ function jsonResponse(obj) {
  const ae = document.activeElement;
  const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
  if (state.view !== 'new-job' && !isTyping) pullFromSheets(true);
+ }
+ });
+
+
+ // =========================================================================
+ // 17. v1.6.4 CALL CUSTOMER & CALL HISTORY LOG (Estimate & Ready)
+ // =========================================================================
+ function openCallLogModal(jobId, stage = 'ESTIMATE') {
+ const job = DB.jobs.find(j => j.id === jobId);
+ if (!job) return;
+ const cust = getCustomer(job.customerId);
+ const phone = String(cust.mobile || '').replace(/\s+/g, '');
+ const telHref = phone ? `tel:${phone}` : '#';
+ const logs = Array.isArray(job.callLogs) ? job.callLogs : [];
+
+ let m = document.getElementById('modal-call-log');
+ if (!m) {
+ m = document.createElement('div');
+ m.id = 'modal-call-log';
+ m.className = 'fixed inset-0 z-50 bg-slate-900/65 flex items-center justify-center p-4 overflow-y-auto';
+ document.body.appendChild(m);
+ }
+
+ const stageLabel = stage === 'READY' ? 'Ready Reminder Call' : 'Estimate Approval Call';
+
+ m.innerHTML = `
+ <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden my-auto fade-in">
+ <div class="bg-brand-900 text-white px-5 py-3.5 flex items-center justify-between">
+ <div class="font-bold text-sm flex items-center gap-2">
+ <i data-lucide="phone-call" class="w-4 h-4"></i> ${stageLabel}
+ </div>
+ <button type="button" onclick="document.getElementById('modal-call-log').classList.add('hidden')" class="p-1 rounded hover:bg-white/10">✕</button>
+ </div>
+ <div class="p-5 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
+ <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+ <div>
+ <div class="font-bold text-brand-900 text-sm">${esc(cust.name)}</div>
+ <div class="text-slate-600 font-semibold">${esc(cust.mobile || '—')} · ${esc(job.id)}</div>
+ </div>
+ <a href="${telHref}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5 shadow-sm shrink-0">
+ <i data-lucide="phone" class="w-4 h-4"></i> Dial Now
+ </a>
+ </div>
+
+ <form onsubmit="saveCallLog(event, '${esc(job.id)}', '${esc(stage)}')" class="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-2.5">
+ <div class="font-bold text-amber-950">कॉल का स्टेटस / नोट सेव करें</div>
+ <div>
+ <label class="block font-semibold text-slate-700 mb-1">Call Status *</label>
+ <select id="cl-status" required class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 font-semibold">
+ <option value="Talked (बात हुई)">Talked (बात हुई)</option>
+ <option value="Not Responding (रिस्पॉन्ड नहीं किया)">Not Responding (रिस्पॉन्ड नहीं किया)</option>
+ <option value="Waiting / Call Back (वेटिंग / बाद में बात)">Waiting / Call Back (वेटिंग / बाद में बात)</option>
+ <option value="Switched Off / Busy (बंद / व्यस्त)">Switched Off / Busy (बंद / व्यस्त)</option>
+ </select>
+ </div>
+ <div>
+ <label class="block font-semibold text-slate-700 mb-1">Note / क्या बात हुई (Optional)</label>
+ <textarea id="cl-note" spellcheck="true" rows="2" placeholder="जैसे: कल शाम लेने आएँगे / एस्टीमेट के लिए सोचकर बताएँगे..." class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2"></textarea>
+ </div>
+ <div class="flex justify-end gap-2 pt-1">
+ <button type="button" onclick="document.getElementById('modal-call-log').classList.add('hidden')" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold">Close</button>
+ <button type="submit" class="px-4 py-2 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold">Save Call Log</button>
+ </div>
+ </form>
+
+ <div>
+ <div class="font-bold text-slate-800 mb-1.5">पिछली कॉल हिस्ट्री (${logs.length})</div>
+ ${logs.length === 0 ? `<div class="text-slate-400 bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">अभी कोई कॉल दर्ज नहीं है।</div>` : `
+ <div class="space-y-2">
+ ${logs.map(l => `
+ <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+ <div class="flex flex-wrap items-center justify-between gap-1">
+ <span class="font-bold text-brand-900">${esc(l.status)}</span>
+ <span class="text-[10px] text-slate-400">${formatDateTime(l.at)}</span>
+ </div>
+ <div class="text-[10px] text-slate-500 mt-0.5">${esc(l.stage === 'READY' ? 'Ready Reminder' : 'Estimate Call')} · ${esc(l.by || '')}</div>
+ ${l.note ? `<div class="text-slate-700 mt-1">${esc(l.note)}</div>` : ''}
+ </div>
+ `).join('')}
+ </div>
+ `}
+ </div>
+ </div>
+ </div>
+ `;
+ m.classList.remove('hidden');
+ lucide.createIcons();
+ }
+
+ function saveCallLog(e, jobId, stage) {
+ e.preventDefault();
+ const job = DB.jobs.find(j => j.id === jobId);
+ if (!job) return;
+ const status = document.getElementById('cl-status').value;
+ const note = (document.getElementById('cl-note').value || '').trim();
+ const nowIso = new Date().toISOString();
+
+ if (!Array.isArray(job.callLogs)) job.callLogs = [];
+ job.callLogs.unshift({
+ id: 'CL-' + Date.now(),
+ stage,
+ status,
+ note,
+ at: nowIso,
+ by: currentStaffLabel()
+ });
+
+ job.history.push({
+ status: `CALL LOG (${stage === 'READY' ? 'READY' : 'ESTIMATE'})`,
+ at: nowIso,
+ note: `${status}${note ? ' — ' + note : ''}`
+ });
+
+ saveDB();
+ toast('Call log saved!');
+ openCallLogModal(jobId, stage);
+ }
+
+
+ // =========================================================================
+ // 18. v1.6.9 LIVE ENGINEER AUTOCOMPLETE (Case-Insensitive) & SPELLCHECK
+ // =========================================================================
+ function getAllTeamNamesForAssign() {
+ const staff = (DB.settings && Array.isArray(DB.settings.staffList)) ? DB.settings.staffList : [];
+ const names = staff
+ .filter(s => s && s.name && (s.role === 'Engineer' || s.role === 'Admin' || s.role === 'Receptionist'))
+ .map(s => ({ name: s.name.trim(), role: s.role || 'Staff' }));
+ // Ensure Owner / Admin is always selectable too
+ if (!names.some(x => x.name.toLowerCase() === 'owner / admin' || x.name.toLowerCase() === 'admin')) {
+ names.unshift({ name: 'Owner / Admin', role: 'Admin' });
+ }
+ return names;
+ }
+
+ function showEngineerSuggestions(query) {
+ const box = document.getElementById('insp-engineer-suggestions');
+ if (!box) return;
+ const q = String(query || '').trim().toLowerCase();
+ const all = getAllTeamNamesForAssign();
+ const matches = q ? all.filter(item => item.name.toLowerCase().includes(q)) : all;
+
+ if (matches.length === 0) {
+ box.innerHTML = `<div class="px-3 py-2 text-xs text-slate-500">टीम में कोई नाम मैच नहीं हुआ (आप नया नाम भी सेव कर सकते हैं)</div>`;
+ box.classList.remove('hidden');
+ return;
+ }
+
+ box.innerHTML = matches.map(item => `
+ <button type="button"
+ onmousedown="selectEngineerFromList('${esc(item.name.replace(/'/g, "\\'"))}')"
+ class="w-full text-left px-3.5 py-2 hover:bg-sky-50 flex items-center justify-between gap-2 text-xs transition">
+ <span class="font-semibold text-brand-900">${esc(item.name)}</span>
+ <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">${esc(item.role)}</span>
+ </button>
+ `).join('');
+ box.classList.remove('hidden');
+ }
+
+ function selectEngineerFromList(name) {
+ const inp = document.getElementById('insp-engineer');
+ if (inp) inp.value = name;
+ const box = document.getElementById('insp-engineer-suggestions');
+ if (box) box.classList.add('hidden');
+ }
+
+ document.addEventListener('click', (e) => {
+ const box = document.getElementById('insp-engineer-suggestions');
+ const inp = document.getElementById('insp-engineer');
+ if (box && inp && !box.contains(e.target) && e.target !== inp) {
+ box.classList.add('hidden');
  }
  });
 
