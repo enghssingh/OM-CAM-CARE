@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>OM CAM CARE v1.5 – Job Booking, Billing & Inventory</title>
+ <title>OM CAM CARE v1.6 – Job Booking, Billing, Day Book & Inventory</title>
  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -197,7 +197,7 @@
  <div class="w-14 h-14 mx-auto rounded-2xl bg-white/10 flex items-center justify-center mb-3 border border-white/20">
  <i data-lucide="camera" class="w-7 h-7 text-white"></i>
  </div>
- <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.5</span></h1>
+ <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.6.1</span></h1>
  <p class="text-xs text-blue-200 mt-1">Camera Repair Service · जॉब बुकिंग व डिलीवरी मैनेजमेंट</p>
  </div>
  <form id="login-form" class="p-7 space-y-4">
@@ -239,7 +239,7 @@
  <i data-lucide="camera" class="w-5 h-5"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.5</span></div>
+ <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.6.1</span></div>
  <div class="text-[11px] text-blue-200 truncate">Job & Delivery System</div>
  </div>
  </div>
@@ -262,7 +262,7 @@
  <i data-lucide="camera" class="w-4 h-4"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.5</span></div>
+ <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.6.1</span></div>
  <div class="text-[10px] text-blue-200 truncate" id="mobile-header-subtitle">Dashboard</div>
  </div>
  </div>
@@ -370,7 +370,7 @@
  'DELIVERED – UNREPAIRED': { label: 'Delivered – Unrepaired', hi: 'बिना रिपेयर वापसी', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500' }
  };
 
- const APP_VERSION = 'v1.5';
+ const APP_VERSION = 'v1.6.1';
  const DEFAULT_SETTINGS = {
  businessName: 'OM CAM CARE',
  tagline: 'Camera Repair Service',
@@ -399,7 +399,8 @@
  googleReviewUrl: '',
  lastJobSeq: 0,
  staffList: [], // [{ id, name, role: 'Admin'|'Receptionist'|'Engineer', user, pin }]
- sheetsLastSyncedAt: ''
+ sheetsLastSyncedAt: '',
+ defaultHandlingCharge: 200
  };
 
  function todayISO() {
@@ -574,7 +575,8 @@
  purchases: [], // [{ id, supplierId, partId, qty, rate, total, paid, due, paymentMode, billNo, date, createdAt }]
  supplierPayments: [], // [{ id, supplierId, amount, mode, date, note, createdAt }]
  stockLogs: [], // [{ id, partId, jobId, delta, reason, date }]
- purchaseOrder: [] // [{ partId, orderQty }]
+ purchaseOrder: [], // [{ partId, orderQty }]
+ expenses: [] // [{ id, date, time, category, note, amount, addedBy }]
  };
  }
 
@@ -595,6 +597,7 @@
  if (!Array.isArray(merged.supplierPayments)) merged.supplierPayments = [];
  if (!Array.isArray(merged.stockLogs)) merged.stockLogs = [];
  if (!Array.isArray(merged.purchaseOrder)) merged.purchaseOrder = [];
+ if (!Array.isArray(merged.expenses)) merged.expenses = [];
  return merged;
  }
  }
@@ -889,6 +892,49 @@
  `;
  })()}
 
+ <!-- v1.6: Day Book — Today's Advance, Expenses & Cash Summary -->
+ ${(() => {
+ const t = todayISO();
+ const todaysAdvJobs = (DB.jobs || []).filter(j => j.bookingDate === t && Number(j.advanceAmount || 0) > 0);
+ const todaysAdvance = todaysAdvJobs.reduce((s, j) => s + Number(j.advanceAmount || 0), 0);
+ const todaysUnrepDel = Object.values(DB.deliveries || {}).filter(d => d.type === STATUS.DELIVERED_UNREPAIRED && (d.deliveredAt || '').slice(0, 10) === t);
+ const todaysHandling = todaysUnrepDel.reduce((s, d) => s + Number(d.handlingChargeDeducted || 0), 0);
+ const todaysRefund = todaysUnrepDel.reduce((s, d) => s + Number(d.refundAmount || 0), 0);
+ const todaysExpList = (DB.expenses || []).filter(e => e.date === t);
+ const todaysExpense = todaysExpList.reduce((s, e) => s + Number(e.amount || 0), 0);
+ const netDay = todaysAdvance - todaysRefund - todaysExpense;
+ return `
+ <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
+ <div class="px-5 py-3.5 bg-emerald-50/70 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2">
+ <div class="flex items-center gap-2">
+ <i data-lucide="wallet" class="w-4 h-4 text-emerald-700"></i>
+ <h2 class="font-bold text-sm text-emerald-950">Day Book — Advances &amp; Expenses (आज का हिसाब)</h2>
+ </div>
+ <button onclick="openDayBookModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+ <i data-lucide="plus" class="w-3.5 h-3.5"></i> + खर्च / Day Book
+ </button>
+ </div>
+ <div class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+ <div class="rounded-xl bg-sky-50 border border-sky-200 p-3.5">
+ <div class="text-[11px] font-bold text-sky-800 uppercase">आज का एडवांस (Advance In)</div>
+ <div class="text-xl font-bold text-sky-950 mt-0.5">${formatINR(todaysAdvance)}</div>
+ <div class="text-[10px] text-sky-700 mt-0.5">${todaysAdvJobs.length} बुकिंग${todaysHandling > 0 ? ' · टेस्टिंग चार्ज: ' + formatINR(todaysHandling) : ''}</div>
+ </div>
+ <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5">
+ <div class="text-[11px] font-bold text-rose-800 uppercase">आज का खर्च (Expenses)</div>
+ <div class="text-xl font-bold text-rose-900 mt-0.5">${formatINR(todaysExpense)}</div>
+ <div class="text-[10px] text-rose-700 mt-0.5">${todaysExpList.length} खर्च${todaysRefund > 0 ? ' · रिफ़ंड: ' + formatINR(todaysRefund) : ''}</div>
+ </div>
+ <div class="rounded-xl ${netDay >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'} border p-3.5">
+ <div class="text-[11px] font-bold ${netDay >= 0 ? 'text-emerald-800' : 'text-amber-800'} uppercase">नेट बैलेंस (Adv − Exp)</div>
+ <div class="text-xl font-bold ${netDay >= 0 ? 'text-emerald-950' : 'text-amber-950'} mt-0.5">${formatINR(netDay)}</div>
+ <div class="text-[10px] ${netDay >= 0 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">${formatDate(t)}</div>
+ </div>
+ </div>
+ </div>
+ `;
+ })()}
+
  <!-- Recent Jobs -->
  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
  <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -1073,6 +1119,19 @@
  <option value="Bank Transfer">Bank Transfer</option>
  <option value="Card">Card</option>
  </select>
+ </div>
+ </div>
+
+ <!-- v1.6: Minimum Handling / Service Charge (Default Rs.200, Optional Toggle) -->
+ <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+ <label class="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-amber-950">
+ <input id="bk-handling-enabled" type="checkbox" checked onchange="toggleBookingHandlingCharge()" class="w-4 h-4 accent-brand-900 rounded" />
+ <span>Minimum Handling / Service Charge (मिनिमम सर्विस चार्ज)</span>
+ </label>
+ <div class="flex items-center gap-2">
+ <span class="text-xs font-semibold text-slate-600">₹</span>
+ <input id="bk-handling-charge" type="number" min="0" value="${Number(DB.settings.defaultHandlingCharge ?? 200)}" class="w-24 border border-amber-300 bg-white rounded-lg px-2.5 py-1.5 text-sm font-bold text-brand-900 text-right" />
+ <span class="text-[11px] text-amber-800">(हटाने के लिए टिक हटाएँ)</span>
  </div>
  </div>
 
@@ -1313,7 +1372,7 @@
  </button>
  </div>
  `).join('');
- lucide.createIcons();
+ if (window.lucide) lucide.createIcons();
  }
 
  function removeBookingPhoto(idx) {
@@ -1870,6 +1929,9 @@
  <i data-lucide="file-text" class="w-4 h-4"></i> Receiving PDF
  </button>
  ${!isClosed ? `
+ <button onclick="openInstantDeliveryModal('${job.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+ <i data-lucide="zap" class="w-4 h-4"></i> Instant Delivery (OTP)
+ </button>
  <button onclick="openOtpModal('${job.id}', 'UNREPAIRED')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
  <i data-lucide="rotate-ccw" class="w-4 h-4"></i> UNREPAIRED RETURN
  </button>
@@ -2175,7 +2237,7 @@
  return `
  <div class="fade-in max-w-4xl mx-auto space-y-5">
  <div>
- <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.5</span></h1>
+ <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.6.1</span></h1>
  <p class="text-xs text-slate-500 mt-0.5">Configure shop details, central Terms & Conditions, staff login, WhatsApp API & data backup.</p>
  </div>
 
@@ -2830,6 +2892,29 @@
  <div class="text-slate-600">Customer: <strong>${esc(cust.name)}</strong> (${esc(cust.mobile)})</div>
  </div>
  ${isUnrepaired ? `
+ ${(() => {
+ const adv = Number(job.advanceAmount || 0);
+ const defCharge = job.handlingChargeEnabled === false ? 0 : Number(job.handlingCharge ?? DB.settings.defaultHandlingCharge ?? 200);
+ const checked = job.handlingChargeEnabled !== false;
+ const refund = Math.max(0, adv - (checked ? defCharge : 0));
+ return `
+ <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2.5 text-xs">
+ <div class="font-bold text-rose-900">Advance &amp; Handling Charge Calculation (वापसी हिसाब)</div>
+ <div class="flex justify-between"><span>Advance Paid (जमा एडवांस):</span><strong>${formatINR(adv)}</strong></div>
+ <label class="flex items-center justify-between gap-2 bg-white border border-rose-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
+ <span class="flex items-center gap-2 font-semibold text-slate-800">
+ <input id="otp-deduct-handling" type="checkbox" ${checked ? 'checked' : ''} onchange="updateUnrepairedRefundPreview(${adv})" class="w-4 h-4 accent-rose-600 rounded" />
+ Min. Service Charge काटें
+ </span>
+ <input id="otp-handling-amt" type="number" min="0" value="${defCharge}" oninput="updateUnrepairedRefundPreview(${adv})" class="w-20 border border-slate-300 rounded px-2 py-0.5 text-right font-bold" />
+ </label>
+ <div class="flex justify-between items-center border-t border-rose-200 pt-2 text-sm font-bold text-emerald-800">
+ <span>ग्राहक को वापसी राशि (Refund):</span>
+ <span id="otp-refund-preview">${formatINR(refund)}</span>
+ </div>
+ </div>
+ `;
+ })()}
  <div>
  <label class="block text-xs font-semibold text-slate-700 mb-1">Return Reason (Optional / वापसी का कारण)</label>
  <textarea id="otp-return-reason" rows="2" placeholder="e.g. Customer declined repair estimate, parts unavailable..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
@@ -2850,6 +2935,17 @@
  if (!ctx) return;
  const reasonEl = document.getElementById('otp-return-reason');
  if (reasonEl) ctx.reason = reasonEl.value.trim();
+ if (ctx.mode === 'UNREPAIRED') {
+ const chk = document.getElementById('otp-deduct-handling');
+ const amt = document.getElementById('otp-handling-amt');
+ if (chk && amt) {
+ const jobObj = DB.jobs.find(j => j.id === ctx.jobId);
+ const adv = Number(jobObj?.advanceAmount || 0);
+ ctx.deductHandling = chk.checked;
+ ctx.handlingAmt = chk.checked ? Math.max(0, Number(amt.value || 0)) : 0;
+ ctx.refundAmount = Math.max(0, adv - ctx.handlingAmt);
+ }
+ }
 
  const code = String(Math.floor(100000 + Math.random() * 900000));
  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
@@ -2975,6 +3071,8 @@
  reason: ctx.reason || '',
  deliveredAt: nowIso,
  deliveredBy: currentStaffLabel(),
+ handlingChargeDeducted: ctx.handlingAmt || 0,
+ refundAmount: ctx.refundAmount != null ? ctx.refundAmount : 0,
  verifiedVia: DB.settings.waApiEndpoint ? 'OTP (WhatsApp Business API)' : 'OTP (Sandbox Preview Verification)'
  };
 
@@ -4236,12 +4334,18 @@
 
  let totalRev = 0, totalExp = 0, countedJobs = 0;
  (DB.jobs || []).forEach(j => {
- const ok = mode === 'DELIVERED' ? (j.status === STATUS.DELIVERED) : (j.status === STATUS.DELIVERED || j.status === STATUS.READY);
- if (!ok) return;
+ let amt = 0;
+ let dtStr = '';
+ if (j.status === STATUS.DELIVERED || (mode === 'ALL' && j.status === STATUS.READY)) {
  const rep = DB.repairs[j.id];
- const amt = Number(rep?.finalAmount || 0);
+ amt = Number(rep?.finalAmount || 0);
+ dtStr = (DB.deliveries[j.id]?.deliveredAt || rep?.completionDate || j.bookingDate || todayISO()).slice(0, 10);
+ } else if (j.status === STATUS.DELIVERED_UNREPAIRED) {
+ const del = DB.deliveries[j.id];
+ amt = Number(del?.handlingChargeDeducted || 0);
+ dtStr = (del?.deliveredAt || j.bookingDate || todayISO()).slice(0, 10);
+ }
  if (amt <= 0) return;
- const dtStr = (DB.deliveries[j.id]?.deliveredAt || rep?.completionDate || j.bookingDate || todayISO()).slice(0, 10);
  const ym = dtStr.slice(0, 7);
  const yr = dtStr.slice(0, 4);
  totalRev += amt; countedJobs++;
@@ -4480,6 +4584,8 @@
  initialEstMax: estMax,
  advanceAmount: Number(document.getElementById('bk-advance').value || 0),
  advanceMode: document.getElementById('bk-paymode').value,
+ handlingChargeEnabled: Boolean(document.getElementById('bk-handling-enabled')?.checked),
+ handlingCharge: Boolean(document.getElementById('bk-handling-enabled')?.checked) ? Math.max(0, Number(document.getElementById('bk-handling-charge')?.value || 0)) : 0,
  conditionNote: document.getElementById('bk-cond-note').value.trim(),
  isPreviousComplaint: document.getElementById('bk-prev-check').checked,
  linkedPreviousJobId: document.getElementById('bk-prev-check').checked ? (state.bookingPrevJobId || null) : null,
@@ -4980,12 +5086,20 @@ function jsonResponse(obj) {
  purchases: Array.isArray(data.db.purchases) ? data.db.purchases : (DB.purchases || []),
  supplierPayments: Array.isArray(data.db.supplierPayments) ? data.db.supplierPayments : (DB.supplierPayments || []),
  stockLogs: Array.isArray(data.db.stockLogs) ? data.db.stockLogs : (DB.stockLogs || []),
- purchaseOrder: Array.isArray(data.db.purchaseOrder) ? data.db.purchaseOrder : (DB.purchaseOrder || [])
+ purchaseOrder: Array.isArray(data.db.purchaseOrder) ? data.db.purchaseOrder : (DB.purchaseOrder || []),
+ expenses: Array.isArray(data.db.expenses) ? data.db.expenses : (DB.expenses || [])
  };
  _syncState = 'synced';
  saveDB(true);
+ if (!silent) {
  toast(`Pulled ${DB.customers.length} customers & ${DB.jobs.length} jobs from Google Sheets!`);
  renderApp();
+ } else {
+ const ae = document.activeElement;
+ const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+ const modalOpen = Array.from(document.querySelectorAll('.fixed.inset-0')).some(el => !el.classList.contains('hidden'));
+ if (state.view !== 'new-job' && !isTyping && !modalOpen) renderApp();
+ }
  } else if (data && data.empty) {
  _syncState = 'synced'; updateSyncPill();
  toast('Google Sheet is empty right now — tap "Save & Push to Sheet" first.', 'info');
@@ -5005,9 +5119,13 @@ function jsonResponse(obj) {
  stopAutoPoll();
  if (!DB.settings.sheetsSyncUrl || !DB.settings.sheetsAutoSync) return;
  _autoPollTimer = setInterval(() => {
- if (state.loggedIn && navigator.onLine) {
+ if (!state.loggedIn || !navigator.onLine) return;
+ // Do NOT overwrite or re-render while user is typing in any form, booking a job, or a modal is open
+ const ae = document.activeElement;
+ const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+ const modalOpen = Array.from(document.querySelectorAll('.fixed.inset-0')).some(el => !el.classList.contains('hidden'));
+ if (state.view === 'new-job' || isTyping || modalOpen) return;
  pullFromSheets(true);
- }
  }, 60000);
  }
  function stopAutoPoll() {
@@ -5162,6 +5280,202 @@ function jsonResponse(obj) {
  </div>
  </div>
  `;
+ }
+
+
+ // =========================================================================
+ // 16. v1.6 NEW FEATURES: HANDLING CHARGE, REFUND CALC, DAY BOOK & INSTANT DELIVERY
+ // =========================================================================
+ function toggleBookingHandlingCharge() {
+ const chk = document.getElementById('bk-handling-enabled');
+ const inp = document.getElementById('bk-handling-charge');
+ if (!chk || !inp) return;
+ inp.disabled = !chk.checked;
+ inp.classList.toggle('opacity-50', !chk.checked);
+ }
+
+ function updateUnrepairedRefundPreview(adv) {
+ const chk = document.getElementById('otp-deduct-handling');
+ const amt = document.getElementById('otp-handling-amt');
+ const out = document.getElementById('otp-refund-preview');
+ if (!chk || !amt || !out) return;
+ amt.disabled = !chk.checked;
+ const deduct = chk.checked ? Math.max(0, Number(amt.value || 0)) : 0;
+ out.textContent = formatINR(Math.max(0, Number(adv || 0) - deduct));
+ }
+
+ function openDayBookModal() {
+ let m = document.getElementById('modal-daybook');
+ if (!m) {
+ m = document.createElement('div');
+ m.id = 'modal-daybook';
+ m.className = 'fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto';
+ document.body.appendChild(m);
+ }
+ const t = todayISO();
+ const todaysAdvJobs = (DB.jobs || []).filter(j => j.bookingDate === t && Number(j.advanceAmount || 0) > 0);
+ const todaysExp = (DB.expenses || []).filter(e => e.date === t);
+ const sumAdv = todaysAdvJobs.reduce((s, j) => s + Number(j.advanceAmount || 0), 0);
+ const sumExp = todaysExp.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+ m.innerHTML = `
+ <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col fade-in">
+ <div class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between">
+ <div class="font-bold text-sm flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4"></i> Day Book — आज का एडवांस व खर्च (${formatDate(t)})</div>
+ <button type="button" onclick="document.getElementById('modal-daybook').classList.add('hidden')" class="p-1 rounded hover:bg-white/10">✕</button>
+ </div>
+ <div class="p-5 overflow-y-auto space-y-4 text-xs">
+ <div class="grid grid-cols-3 gap-2.5 text-center">
+ <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5"><div class="text-sky-700 font-bold">Advance In</div><div class="text-base font-bold text-sky-950">${formatINR(sumAdv)}</div></div>
+ <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5"><div class="text-rose-700 font-bold">Expenses</div><div class="text-base font-bold text-rose-900">${formatINR(sumExp)}</div></div>
+ <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5"><div class="text-emerald-700 font-bold">Net Balance</div><div class="text-base font-bold text-emerald-950">${formatINR(sumAdv - sumExp)}</div></div>
+ </div>
+
+ <form onsubmit="addExpenseEntry(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+ <div class="font-bold text-brand-900">➕ नया खर्च जोड़ें (Miscellaneous Expense)</div>
+ <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+ <select id="exp-cat" class="border border-slate-300 bg-white rounded-lg px-2.5 py-2">
+ <option value="Tea/Coffee (चाय)">Tea/Coffee (चाय)</option>
+ <option value="Snacks/Water (नाश्ता/पानी)">Snacks/Water (नाश्ता/पानी)</option>
+ <option value="Conveyance/Auto (किराया)">Conveyance/Auto (किराया)</option>
+ <option value="Shop Supplies (सामान)">Shop Supplies (सामान)</option>
+ <option value="Misc (अन्य खर्च)">Misc (अन्य खर्च)</option>
+ </select>
+ <input id="exp-note" type="text" placeholder="विवरण (जैसे: स्टाफ चाय)" class="border border-slate-300 bg-white rounded-lg px-2.5 py-2 sm:col-span-2" />
+ <input id="exp-amt" type="number" min="1" required placeholder="₹ Amount" class="border border-slate-300 bg-white rounded-lg px-2.5 py-2 font-bold" />
+ </div>
+ <div class="flex justify-end">
+ <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Save Expense</button>
+ </div>
+ </form>
+
+ <div>
+ <div class="font-bold text-slate-800 mb-1.5">आज के खर्चे (${todaysExp.length})</div>
+ ${todaysExp.length === 0 ? `<div class="text-slate-400">आज अभी कोई खर्च दर्ज नहीं है।</div>` : `
+ <div class="divide-y border border-slate-200 rounded-xl overflow-hidden">
+ ${todaysExp.map(e => `
+ <div class="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+ <div><strong>${esc(e.category)}</strong>${e.note ? ' — ' + esc(e.note) : ''}<div class="text-[10px] text-slate-400">${esc(e.time || '')} · ${esc(e.addedBy || '')}</div></div>
+ <div class="flex items-center gap-2">
+ <span class="font-bold text-rose-700">${formatINR(e.amount)}</span>
+ <button type="button" onclick="deleteExpenseEntry('${esc(e.id)}')" class="text-rose-500 hover:text-rose-700 font-bold" title="Delete">✕</button>
+ </div>
+ </div>
+ `).join('')}
+ </div>
+ `}
+ </div>
+
+ <div>
+ <div class="font-bold text-slate-800 mb-1.5">आज के एडवांस (${todaysAdvJobs.length})</div>
+ ${todaysAdvJobs.length === 0 ? `<div class="text-slate-400">आज किसी बुकिंग में एडवांस नहीं आया।</div>` : `
+ <div class="divide-y border border-slate-200 rounded-xl overflow-hidden">
+ ${todaysAdvJobs.map(j => {
+ const c = getCustomer(j.customerId);
+ return `<div class="px-3 py-2 flex items-center justify-between bg-white">
+ <div><strong>${esc(j.id)}</strong> · ${esc(c.name)} <span class="text-slate-400">(${esc(j.advanceMode || 'Cash')})</span></div>
+ <span class="font-bold text-sky-800">${formatINR(j.advanceAmount)}</span>
+ </div>`;
+ }).join('')}
+ </div>
+ `}
+ </div>
+ </div>
+ </div>
+ `;
+ m.classList.remove('hidden');
+ lucide.createIcons();
+ }
+
+ function addExpenseEntry(e) {
+ e.preventDefault();
+ const amt = Math.max(1, Number(document.getElementById('exp-amt').value || 0));
+ if (!amt) return;
+ if (!Array.isArray(DB.expenses)) DB.expenses = [];
+ DB.expenses.unshift({
+ id: 'EXP-' + Date.now(),
+ date: todayISO(),
+ time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+ category: document.getElementById('exp-cat').value,
+ note: (document.getElementById('exp-note').value || '').trim(),
+ amount: amt,
+ addedBy: currentStaffLabel()
+ });
+ saveDB();
+ toast(`खर्च दर्ज हुआ: ${formatINR(amt)}`);
+ openDayBookModal();
+ renderApp();
+ }
+
+ function deleteExpenseEntry(id) {
+ DB.expenses = (DB.expenses || []).filter(x => x.id !== id);
+ saveDB();
+ toast('Expense deleted.');
+ openDayBookModal();
+ renderApp();
+ }
+
+ function openInstantDeliveryModal(jobId) {
+ const job = DB.jobs.find(j => j.id === jobId);
+ if (!job) return;
+ const cust = getCustomer(job.customerId);
+ let m = document.getElementById('modal-instant-delivery');
+ if (!m) {
+ m = document.createElement('div');
+ m.id = 'modal-instant-delivery';
+ m.className = 'fixed inset-0 z-50 bg-slate-900/65 flex items-center justify-center p-4 overflow-y-auto';
+ document.body.appendChild(m);
+ }
+ m.innerHTML = `
+ <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+ <div class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between">
+ <div class="font-bold text-sm flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4"></i> Instant Repair &amp; Delivery (OTP)</div>
+ <button type="button" onclick="document.getElementById('modal-instant-delivery').classList.add('hidden')" class="p-1 rounded hover:bg-white/10">✕</button>
+ </div>
+ <form onsubmit="submitInstantDelivery(event, '${esc(job.id)}')" class="p-5 space-y-3 text-xs">
+ <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+ <div class="font-bold text-brand-900">${esc(job.id)} — ${esc(job.brand)} ${esc(job.model)}</div>
+ <div class="text-slate-600">Customer: <strong>${esc(cust.name)}</strong> (${esc(cust.mobile)})</div>
+ </div>
+ <div>
+ <label class="block font-bold text-slate-700 mb-1">क्या खराबी थी (Fault Found) *</label>
+ <textarea id="id-fault" rows="2" required placeholder="क्या खराबी थी, संक्षेप में लिखें..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+ </div>
+ <div>
+ <label class="block font-bold text-slate-700 mb-1">Last Final Price (₹) *</label>
+ <input id="id-price" type="number" min="0" required placeholder="फाइनल राशि डालें" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-sm" />
+ </div>
+ <div>
+ <label class="block font-bold text-slate-700 mb-1">Technician Note (Optional)</label>
+ <textarea id="id-note" rows="2" placeholder="इंजीनियर नोट / क्या काम किया..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+ </div>
+ <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2">यह बटन बीच के सारे स्टेटस छोड़कर सीधे <strong>OTP डिलीवरी</strong> पर ले जाएगा (Same-Day Repair &amp; Deliver)।</p>
+ <div class="flex justify-end gap-2 pt-1">
+ <button type="button" onclick="document.getElementById('modal-instant-delivery').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 font-semibold">Cancel</button>
+ <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Proceed to OTP Delivery →</button>
+ </div>
+ </form>
+ </div>
+ `;
+ m.classList.remove('hidden');
+ lucide.createIcons();
+ }
+
+ function submitInstantDelivery(e, jobId) {
+ e.preventDefault();
+ const job = DB.jobs.find(j => j.id === jobId);
+ if (!job) return;
+ const fault = (document.getElementById('id-fault').value || '').trim();
+ const price = Math.max(0, Number(document.getElementById('id-price').value || 0));
+ const note = (document.getElementById('id-note').value || '').trim();
+
+ DB.inspections[jobId] = { jobId, findings: fault, remarks: note, inspectedBy: currentStaffLabel(), date: todayISO() };
+ DB.estimates[jobId] = { jobId, initialMin: job.initialEstMin, initialMax: job.initialEstMax, finalEstimate: price, finalAgreed: price, approvalStatus: 'APPROVED', updatedAt: new Date().toISOString() };
+ DB.repairs[jobId] = { jobId, workDone: fault, partsUsed: '', internalPartsUsed: '', baseAmount: price, gstPercent: 0, gstAmount: 0, finalAmount: price, repairedBy: currentStaffLabel(), remarks: note, completionDate: todayISO() };
+ job.history.push({ status: 'INSTANT REPAIR', at: new Date().toISOString(), note: `Same-day instant repair (${formatINR(price)}). Fault: ${fault}${note ? ' | Note: ' + note : ''}` });
+ saveDB();
+ document.getElementById('modal-instant-delivery')?.classList.add('hidden');
+ openOtpModal(jobId, 'DELIVER');
  }
 
 </script>
