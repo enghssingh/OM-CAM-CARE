@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>OM CAM CARE v1.8.7 – Job Booking, Billing, Day Book & Inventory</title>
+ <title>OM CAM CARE v1.8.8 – Job Booking, Billing, Day Book & Inventory</title>
  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -206,7 +206,7 @@
  <div class="w-14 h-14 mx-auto rounded-2xl bg-white/10 flex items-center justify-center mb-3 border border-white/20">
  <i data-lucide="camera" class="w-7 h-7 text-white"></i>
  </div>
- <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.8.7</span></h1>
+ <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.8.8</span></h1>
  <p class="text-xs text-blue-200 mt-1">Camera Repair Service · जॉब बुकिंग व डिलीवरी मैनेजमेंट</p>
  </div>
  <form id="login-form" class="p-7 space-y-4">
@@ -241,7 +241,7 @@
  <i data-lucide="camera" class="w-5 h-5"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.8.7</span></div>
+ <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.8.8</span></div>
  <div class="text-[11px] text-blue-200 truncate">Job & Delivery System</div>
  </div>
  </div>
@@ -265,7 +265,7 @@
  <i data-lucide="camera" class="w-4 h-4"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.8.7</span></div>
+ <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.8.8</span></div>
  <div class="text-[10px] text-blue-200 truncate" id="mobile-header-subtitle">Dashboard</div>
  </div>
  </div>
@@ -373,7 +373,7 @@
  'DELIVERED – UNREPAIRED': { label: 'Delivered – Unrepaired', hi: 'बिना रिपेयर वापसी', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500' }
  };
 
- const APP_VERSION = 'v1.8.7';
+ const APP_VERSION = 'v1.8.8';
  const DEFAULT_SETTINGS = {
  businessName: 'OM CAM CARE',
  tagline: 'Camera Repair Service',
@@ -587,6 +587,7 @@
  }
 
  let DB = loadDB();
+ let _lastLocalChangeAt = 0;
  function loadDB() {
  try {
  const raw = localStorage.getItem(STORAGE_KEY);
@@ -614,10 +615,11 @@
  return createSeedDB();
  }
  function saveDB(skipSync = false) {
+ if (!skipSync) _lastLocalChangeAt = Date.now();
  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {
  toast('Storage limit reached (try fewer/smaller photos).', 'error');
  }
- if (!skipSync && DB.settings.sheetsSyncUrl && DB.settings.sheetsAutoSync) {
+ if (!skipSync && state.loggedIn && DB.settings.sheetsSyncUrl && DB.settings.sheetsAutoSync && navigator.onLine) {
  scheduleAutoPush();
  }
  updateSyncPill();
@@ -904,7 +906,7 @@
  `;
  })()}
 
- <!-- v1.8.7: Day Book — Accurate Cash In (Advance + Testing Charge), Expenses & Refunds -->
+ <!-- v1.8.8: Day Book — Accurate Cash In (Advance + Testing Charge), Expenses & Refunds -->
  ${(() => {
  const d = getDayBookData(todayISO());
  const totalIn = d.sumAdv + d.sumHandling;
@@ -2489,7 +2491,7 @@
  return `
  <div class="fade-in max-w-4xl mx-auto space-y-5">
  <div>
- <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.8.7</span></h1>
+ <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.8.8</span></h1>
  <p class="text-xs text-slate-500 mt-0.5">Configure shop details, central Terms & Conditions, staff login, WhatsApp API & data backup.</p>
  </div>
 
@@ -2607,7 +2609,7 @@
  <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
  <i data-lucide="cloud" class="w-4 h-4"></i> Google Sheets Live Sync (Mobile ↔ Laptop)
  </h2>
- <p class="text-[11px] text-slate-500 mt-0.5">Auto-sync all customers, jobs & updates with your own Google Sheet.</p>
+ <p class="text-[11px] text-slate-500 mt-0.5">Auto-sync customers, jobs & updates across signed-in devices. Photos stay on this device and are not uploaded to the Sheet.</p>
  </div>
  <span id="settings-sync-status" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${s.sheetsSyncUrl ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}">
  ${s.sheetsSyncUrl ? 'URL Connected' : 'Not Connected'}
@@ -5314,7 +5316,8 @@
  } catch (err) {}
  document.getElementById('login-error').classList.add('hidden');
  renderApp();
- if (matched.role === 'Admin' && DB.settings.sheetsSyncUrl && navigator.onLine) {
+ if (DB.settings.sheetsSyncUrl && navigator.onLine) {
+ // Pull cloud data on every authorized login; staff edits are also pushed by saveDB().
  pullFromSheets(true);
  startAutoPoll();
  }
@@ -5328,6 +5331,7 @@
  function doLogout() {
  state.loggedIn = false;
  state.currentUser = null;
+ stopAutoPoll();
  try {
  sessionStorage.removeItem('om_cam_care_auth');
  sessionStorage.removeItem('om_cam_care_user');
@@ -5345,139 +5349,108 @@
  // =========================================================================
  // 12. GOOGLE SHEETS LIVE SYNC ENGINE (Apps Script Web App)
  // =========================================================================
- const APPS_SCRIPT_CODE = `// OM CAM CARE - Google Sheets Live Sync Backend (Apps Script)
-// Paste in Google Sheet -> Extensions -> Apps Script -> Deploy as Web App (Execute as: Me, Access: Anyone)
+ const APPS_SCRIPT_CODE = `// OM CAM CARE v1.8.8 - Google Sheets Live Sync Backend
+// Google Sheet > Extensions > Apps Script. Deploy as Web App: Execute as Me, Who has access: Anyone.
+// NOTE: This endpoint is accessible to anyone who has its URL. Keep the URL private.
 
 function doGet(e) {
- try {
- var ss = SpreadsheetApp.getActiveSpreadsheet();
- var sheet = ss.getSheetByName('_DB_JSON');
- if (!sheet) {
- return jsonResponse({ ok: true, empty: true, db: null });
- }
- var raw = sheet.getRange('A1').getValue();
- var db = raw ? JSON.parse(raw) : null;
- return jsonResponse({ ok: true, empty: !db, db: db, updatedAt: sheet.getRange('B1').getValue() });
- } catch (err) {
- return jsonResponse({ ok: false, error: err.toString() });
- }
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('_DB_JSON');
+    if (!sheet || sheet.getLastRow() < 1) return jsonResponse({ ok: true, empty: true, db: null });
+    // Read every chunk, not just A1. Large databases are stored across column A.
+    var lastRow = sheet.getLastRow();
+    var chunks = sheet.getRange(1, 1, lastRow, 1).getDisplayValues();
+    var raw = chunks.map(function(row) { return row[0] || ''; }).join('');
+    if (!raw) return jsonResponse({ ok: true, empty: true, db: null });
+    var db = JSON.parse(raw);
+    return jsonResponse({ ok: true, empty: false, db: db, updatedAt: sheet.getRange('B1').getDisplayValue() });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
 }
 
 function doPost(e) {
- var lock = LockService.getScriptLock();
- lock.waitLock(15000);
- try {
- var payload = JSON.parse(e.postData.contents || '{}');
- if (!payload.db || !Array.isArray(payload.db.jobs) || !Array.isArray(payload.db.customers)) {
- return jsonResponse({ ok: false, error: 'Invalid database payload' });
- }
- var db = payload.db;
- var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (!e || !e.postData || !e.postData.contents) throw new Error('Request body is empty');
+    var payload = JSON.parse(e.postData.contents);
+    if (!payload.db || !Array.isArray(payload.db.jobs) || !Array.isArray(payload.db.customers)) {
+      throw new Error('Invalid database payload');
+    }
+    var db = payload.db;
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
 
- // 1) Store full JSON snapshot (excluding huge base64 photos to stay within cell limit)
- var lightDb = JSON.parse(JSON.stringify(db));
- lightDb.photos = {};
- var jsonStr = JSON.stringify(lightDb);
- if (jsonStr.length > 49000) {
- // Split across rows if database grows large
- var rawSheet = getOrCreateSheet(ss, '_DB_JSON');
- rawSheet.clear();
- rawSheet.getRange('B1').setValue(new Date().toISOString());
- var chunks = [];
- for (var i = 0; i < jsonStr.length; i += 45000) chunks.push([jsonStr.slice(i, i + 45000)]);
- rawSheet.getRange(1, 1, chunks.length, 1).setValues(chunks);
- } else {
- var rawSheet = getOrCreateSheet(ss, '_DB_JSON');
- rawSheet.clear();
- rawSheet.getRange('A1').setValue(jsonStr);
- rawSheet.getRange('B1').setValue(new Date().toISOString());
- }
+    // Photos are intentionally excluded: base64 images can exceed Sheets limits.
+    var lightDb = JSON.parse(JSON.stringify(db));
+    lightDb.photos = {};
+    var jsonStr = JSON.stringify(lightDb);
+    var rawSheet = getOrCreateSheet(ss, '_DB_JSON');
+    rawSheet.clearContents();
+    rawSheet.getRange('B1').setValue(new Date().toISOString());
+    var chunks = [];
+    for (var i = 0; i < jsonStr.length; i += 45000) chunks.push([jsonStr.substring(i, i + 45000)]);
+    if (chunks.length) rawSheet.getRange(1, 1, chunks.length, 1).setNumberFormat('@').setValues(chunks);
 
- // 2) Update clean human-readable tabs
- writeCustomersTab(ss, db.customers || []);
- writeJobsTab(ss, db);
- writeInspectionsTab(ss, db.inspections || {});
- writeEstimatesTab(ss, db.estimates || {});
- writeRepairsTab(ss, db.repairs || {});
- writeDeliveriesTab(ss, db.deliveries || {});
-
- return jsonResponse({ ok: true, syncedAt: new Date().toISOString(), jobsCount: db.jobs.length, customersCount: db.customers.length });
- } catch (err) {
- return jsonResponse({ ok: false, error: err.toString() });
- } finally {
- lock.releaseLock();
- }
+    writeCustomersTab(ss, db.customers || []);
+    writeJobsTab(ss, db);
+    writeInspectionsTab(ss, db.inspections || {});
+    writeEstimatesTab(ss, db.estimates || {});
+    writeRepairsTab(ss, db.repairs || {});
+    writeDeliveriesTab(ss, db.deliveries || {});
+    SpreadsheetApp.flush();
+    return jsonResponse({ ok: true, syncedAt: new Date().toISOString(), jobsCount: db.jobs.length, customersCount: db.customers.length, chunks: chunks.length });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function getOrCreateSheet(ss, name) {
- var s = ss.getSheetByName(name);
- if (!s) s = ss.insertSheet(name);
- return s;
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  return sheet;
 }
-
+function writeTable(ss, name, headers, rows) {
+  var sheet = getOrCreateSheet(ss, name);
+  sheet.clearContents();
+  var values = [headers].concat(rows);
+  sheet.getRange(1, 1, values.length, headers.length).setValues(values);
+  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+}
 function writeCustomersTab(ss, customers) {
- var s = getOrCreateSheet(ss, 'Customers');
- s.clear();
- var rows = [['Customer ID', 'Name', 'Mobile', 'Address', 'Created At']];
- customers.forEach(function(c) { rows.push([c.id, c.name, c.mobile, c.address, c.createdAt || '']); });
- s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
- s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  var rows = customers.map(function(c) { return [c.id || '', c.name || '', c.mobile || '', c.address || '', c.createdAt || '']; });
+  writeTable(ss, 'Customers', ['Customer ID','Name','Mobile','Address','Created At'], rows);
 }
-
 function writeJobsTab(ss, db) {
- var s = getOrCreateSheet(ss, 'Jobs');
- s.clear();
- var custMap = {};
- (db.customers || []).forEach(function(c) { custMap[c.id] = c; });
- var rows = [['Job ID', 'Booking Date', 'Expected Delivery', 'Status', 'Customer Name', 'Mobile', 'Brand', 'Model', 'Serial No', 'Complaint', 'Accessories', 'Initial Est Min', 'Initial Est Max', 'Final Agreed Est', 'Actual Final Amt', 'Advance Paid', 'Mode', 'Condition Note']];
- (db.jobs || []).forEach(function(j) {
- var c = custMap[j.customerId] || {};
- var est = (db.estimates || {})[j.id] || {};
- var rep = (db.repairs || {})[j.id] || {};
- rows.push([j.id, j.bookingDate, j.expectedDeliveryDate, j.status, c.name || '', c.mobile || '', j.brand, j.model, j.serialNumber, j.complaint, j.accessories || '', j.initialEstMin || 0, j.initialEstMax || 0, est.finalAgreed || '', rep.finalAmount || '', j.advanceAmount || 0, j.advanceMode || 'Cash', j.conditionNote || '']);
- });
- s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
- s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  var custMap = {};
+  (db.customers || []).forEach(function(c) { custMap[c.id] = c; });
+  var rows = (db.jobs || []).map(function(j) {
+    var c = custMap[j.customerId] || {}, est = (db.estimates || {})[j.id] || {}, rep = (db.repairs || {})[j.id] || {};
+    return [j.id || '', j.bookingDate || '', j.expectedDeliveryDate || '', j.status || '', c.name || '', c.mobile || '', j.brand || '', j.model || '', j.serialNumber || '', j.complaint || '', j.accessories || '', j.initialEstMin || 0, j.initialEstMax || 0, est.finalAgreed || '', rep.finalAmount || '', j.advanceAmount || 0, j.advanceMode || 'Cash', j.conditionNote || ''];
+  });
+  writeTable(ss, 'Jobs', ['Job ID','Booking Date','Expected Delivery','Status','Customer Name','Mobile','Brand','Model','Serial No','Complaint','Accessories','Initial Est Min','Initial Est Max','Final Agreed Est','Actual Final Amt','Advance Paid','Mode','Condition Note'], rows);
 }
-
 function writeInspectionsTab(ss, obj) {
- var s = getOrCreateSheet(ss, 'Inspections');
- s.clear();
- var rows = [['Job ID', 'Date', 'Findings', 'Remarks']];
- Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.date, r.findings, r.remarks || '']); });
- s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
- s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.date || '', r.findings || '', r.remarks || '']; });
+  writeTable(ss, 'Inspections', ['Job ID','Date','Findings','Remarks'], rows);
 }
-
 function writeEstimatesTab(ss, obj) {
- var s = getOrCreateSheet(ss, 'Estimates');
- s.clear();
- var rows = [['Job ID', 'Initial Min', 'Initial Max', 'Final Agreed', 'Approval Status', 'Updated At']];
- Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.initialMin, r.initialMax, r.finalAgreed || '', r.approvalStatus, r.updatedAt || '']); });
- s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
- s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.initialMin || 0, r.initialMax || 0, r.finalAgreed || '', r.approvalStatus || '', r.updatedAt || '']; });
+  writeTable(ss, 'Estimates', ['Job ID','Initial Min','Initial Max','Final Agreed','Approval Status','Updated At'], rows);
 }
-
 function writeRepairsTab(ss, obj) {
- var s = getOrCreateSheet(ss, 'Repairs');
- s.clear();
- var rows = [['Job ID', 'Completion Date', 'Work Done', 'Parts Used', 'Final Amount', 'Remarks']];
- Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.completionDate, r.workDone, r.partsUsed || '', r.finalAmount || 0, r.remarks || '']); });
- s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
- s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.completionDate || '', r.workDone || '', r.partsUsed || '', r.finalAmount || 0, r.remarks || '']; });
+  writeTable(ss, 'Repairs', ['Job ID','Completion Date','Work Done','Parts Used','Final Amount','Remarks'], rows);
 }
-
 function writeDeliveriesTab(ss, obj) {
- var s = getOrCreateSheet(ss, 'Deliveries');
- s.clear();
- var rows = [['Job ID', 'Type', 'Delivered At', 'Verified Via', 'Reason']];
- Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.type, r.deliveredAt, r.verifiedVia || '', r.reason || '']); });
- s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
- s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.type || '', r.deliveredAt || '', r.verifiedVia || '', r.reason || '']; });
+  writeTable(ss, 'Deliveries', ['Job ID','Type','Delivered At','Verified Via','Reason'], rows);
 }
-
 function jsonResponse(obj) {
- return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }`;
 
  let _autoPushTimer = null;
@@ -5503,7 +5476,7 @@ function jsonResponse(obj) {
 
  function scheduleAutoPush() {
  if (_autoPushTimer) clearTimeout(_autoPushTimer);
- _autoPushTimer = setTimeout(() => { pushToSheets(true); }, 1200);
+ _autoPushTimer = setTimeout(() => { if (state.loggedIn && navigator.onLine) pushToSheets(true); }, 1200);
  }
 
  function openSheetsGuideModal() {
@@ -5540,7 +5513,7 @@ function jsonResponse(obj) {
  }
 
  async function pushToSheets(silent = false) {
- if (!isAdmin()) { if (!silent) toast('सिर्फ़ Admin ही Google Sheets Sync कर सकते हैं।', 'error'); return; }
+ if (!state.loggedIn) { if (!silent) toast('पहले लॉग इन करें, फिर Sync करें।', 'error'); return; }
  const url = (DB.settings.sheetsSyncUrl || '').trim();
  if (!url) { if (!silent) toast('Add your Apps Script Web App URL first.', 'error'); return; }
  _syncState = 'syncing'; updateSyncPill();
@@ -5570,7 +5543,9 @@ function jsonResponse(obj) {
  }
 
  async function pullFromSheets(silent = false) {
- if (!isAdmin()) { toast('सिर्फ़ Admin ही Google Sheets Sync कर सकते हैं।', 'error'); return; }
+ if (!state.loggedIn) { if (!silent) toast('पहले लॉग इन करें, फिर Sync करें।', 'error'); return; }
+ // Avoid replacing a just-edited local database with an older cloud snapshot.
+ if (silent && (state.view === 'new-job' || Date.now() - _lastLocalChangeAt < 15000)) return;
  const urlInput = document.getElementById('set-sheets-url');
  const url = (urlInput ? urlInput.value : DB.settings.sheetsSyncUrl || '').trim().replace(/^https?:\/\//i, m => m.toLowerCase());
  if (!url || !url.startsWith('https://')) {
@@ -5582,6 +5557,8 @@ function jsonResponse(obj) {
  try {
  const res = await fetch(url, { method: 'GET' });
  const data = await res.json();
+ // A user may have opened a booking form while the request was in flight. Never replace that live form's data.
+ if (silent && (state.view === 'new-job' || Date.now() - _lastLocalChangeAt < 15000)) return;
  if (data && data.ok && data.db) {
  const localPhotos = DB.photos || {};
  DB = {
@@ -5626,18 +5603,20 @@ function jsonResponse(obj) {
 
 
  let _autoPollTimer = null;
+ let _pullInFlight = false;
  function startAutoPoll() {
  stopAutoPoll();
  if (!DB.settings.sheetsSyncUrl || !DB.settings.sheetsAutoSync) return;
  _autoPollTimer = setInterval(() => {
- if (!state.loggedIn || !navigator.onLine) return;
+ if (!state.loggedIn || !navigator.onLine || _pullInFlight) return;
  // Do NOT overwrite or re-render while user is typing in any form, booking a job, or a modal is open
  const ae = document.activeElement;
  const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
  const modalOpen = Array.from(document.querySelectorAll('.fixed.inset-0')).some(el => !el.classList.contains('hidden'));
- if (state.view === 'new-job' || isTyping || modalOpen) return;
- pullFromSheets(true);
- }, 60000);
+ if (state.view === 'new-job' || isTyping || modalOpen || Date.now() - _lastLocalChangeAt < 15000) return;
+ _pullInFlight = true;
+ Promise.resolve(pullFromSheets(true)).finally(() => { _pullInFlight = false; });
+ }, 20000);
  }
  function stopAutoPoll() {
  if (_autoPollTimer) { clearInterval(_autoPollTimer); _autoPollTimer = null; }
@@ -6037,7 +6016,7 @@ function jsonResponse(obj) {
 
 
  document.addEventListener('visibilitychange', () => {
- if (!document.hidden && state.loggedIn && isAdmin() && DB.settings.sheetsSyncUrl && navigator.onLine) {
+ if (!document.hidden && state.loggedIn && DB.settings.sheetsSyncUrl && navigator.onLine) {
  const ae = document.activeElement;
  const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
  if (state.view !== 'new-job' && !isTyping) pullFromSheets(true);
@@ -6271,7 +6250,7 @@ function jsonResponse(obj) {
  }
 
  // =========================================================================
- // 19. v1.8.7 AUTO-CAPITALIZE AFTER START, SPACE, COMMA & FULL STOP
+ // 19. v1.8.8 AUTO-CAPITALIZE AFTER START, SPACE, COMMA & FULL STOP
  // =========================================================================
  function autoCapText(val) {
    return String(val || '').replace(/(^|[\s,.]+)([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase());
@@ -6305,7 +6284,7 @@ function jsonResponse(obj) {
 
 
  // =========================================================================
- // 20. v1.8.7 DELIVERY CUSTOMER NAME EDIT & LIGHT BOOKING SPELLING HELPER
+ // 20. v1.8.8 DELIVERY CUSTOMER NAME EDIT & LIGHT BOOKING SPELLING HELPER
  // =========================================================================
  function saveDeliveryCustomerName() {
    const d = readFinalBillInputs();
@@ -6383,7 +6362,7 @@ function jsonResponse(obj) {
 
 
  // =========================================================================
- // 21. v1.8.7 READY NAME EDIT TOGGLE & DAY BOOK PRINT / PDF / ADMIN WA
+ // 21. v1.8.8 READY NAME EDIT TOGGLE & DAY BOOK PRINT / PDF / ADMIN WA
  // =========================================================================
  function toggleReadyNameEdit(forceHide = false) {
    const box = document.getElementById('ready-name-edit-box');
@@ -6570,7 +6549,7 @@ function jsonResponse(obj) {
 
 
  // =========================================================================
- // 22. v1.8.7 INVENTORY: BUYERS, DIRECT SALE (CASH/GST) & CA GST REPORT
+ // 22. v1.8.8 INVENTORY: BUYERS, DIRECT SALE (CASH/GST) & CA GST REPORT
  // =========================================================================
  function getBuyerLedger(buyerId) {
    const billed = (DB.sales || []).filter(s => s.buyerId === buyerId).reduce((sum, s) => sum + Number(s.grandTotal || 0), 0);
