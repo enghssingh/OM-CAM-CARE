@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>OM CAM CARE v1.7.0 – Job Booking, Billing, Day Book & Inventory</title>
+ <title>OM CAM CARE v1.7.1 – Job Booking, Billing, Day Book & Inventory</title>
  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -197,7 +197,7 @@
  <div class="w-14 h-14 mx-auto rounded-2xl bg-white/10 flex items-center justify-center mb-3 border border-white/20">
  <i data-lucide="camera" class="w-7 h-7 text-white"></i>
  </div>
- <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.7.0</span></h1>
+ <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.7.1</span></h1>
  <p class="text-xs text-blue-200 mt-1">Camera Repair Service · जॉब बुकिंग व डिलीवरी मैनेजमेंट</p>
  </div>
  <form id="login-form" class="p-7 space-y-4">
@@ -239,7 +239,7 @@
  <i data-lucide="camera" class="w-5 h-5"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.0</span></div>
+ <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.1</span></div>
  <div class="text-[11px] text-blue-200 truncate">Job & Delivery System</div>
  </div>
  </div>
@@ -262,7 +262,7 @@
  <i data-lucide="camera" class="w-4 h-4"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.0</span></div>
+ <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.1</span></div>
  <div class="text-[10px] text-blue-200 truncate" id="mobile-header-subtitle">Dashboard</div>
  </div>
  </div>
@@ -370,7 +370,7 @@
  'DELIVERED – UNREPAIRED': { label: 'Delivered – Unrepaired', hi: 'बिना रिपेयर वापसी', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500' }
  };
 
- const APP_VERSION = 'v1.7.0';
+ const APP_VERSION = 'v1.7.1';
  const DEFAULT_SETTINGS = {
  businessName: 'OM CAM CARE',
  tagline: 'Camera Repair Service',
@@ -692,9 +692,12 @@
  setTimeout(() => el.remove(), 3500);
  }
 
- function statusBadge(st) {
+ function statusBadge(st, job = null) {
  const m = STATUS_META[st] || STATUS_META[STATUS.RECEIVED];
- return `<span class="status-badge ${m.bg} ${m.text} border ${m.border}"><span class="w-1.5 h-1.5 rounded-full ${m.dot}"></span>${esc(m.label)}</span>`;
+ const rejectedTag = (st === STATUS.READY && job && job.estimateRejected)
+ ? ` <span class="status-badge bg-rose-100 text-rose-800 border border-rose-300">REJECTED</span>`
+ : '';
+ return `<span class="status-badge ${m.bg} ${m.text} border ${m.border}"><span class="w-1.5 h-1.5 rounded-full ${m.dot}"></span>${esc(m.label)}</span>${rejectedTag}`;
  }
 
  function closeModal(id) {
@@ -952,7 +955,7 @@
  <div class="min-w-0">
  <div class="flex flex-wrap items-center gap-2">
  <span class="font-bold text-xs text-brand-900 bg-brand-50 px-2 py-0.5 rounded">${esc(j.id)}</span>
- ${statusBadge(j.status)}
+ ${statusBadge(j.status, j)}
  <span class="text-[11px] ${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? 'text-emerald-700 font-semibold' : 'text-slate-400'}">${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `Delivered: ${formatDateTime(DB.deliveries[j.id].deliveredAt)}` : `Due: ${formatDate(j.expectedDeliveryDate)}`}</span>
  </div>
  <div class="text-sm font-semibold text-slate-800 mt-1">${esc(cust.name)} <span class="text-slate-400 font-normal text-xs">· ${esc(cust.mobile)}</span></div>
@@ -1622,7 +1625,7 @@
  <td class="py-3 px-4 text-xs text-slate-700">${esc(j.brand)} ${esc(j.model)}</td>
  <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">${formatDate(j.bookingDate)}</td>
  <td class="py-3 px-4 text-xs whitespace-nowrap">${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `<span class="font-semibold text-emerald-700">${formatDateTime(DB.deliveries[j.id].deliveredAt)}</span>` : `<span class="text-slate-600">${formatDate(j.expectedDeliveryDate)}</span>`}</td>
- <td class="py-3 px-4">${statusBadge(j.status)}</td>
+ <td class="py-3 px-4">${statusBadge(j.status, j)}</td>
  <td class="py-3 px-4 text-right whitespace-nowrap">
  <button onclick="openSlipModal('${j.id}')" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 mr-1" title="Receiving Slip PDF">
  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
@@ -1649,7 +1652,7 @@
  <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
  <div class="flex items-center justify-between gap-2">
  <span class="font-bold text-xs text-brand-900 bg-brand-50 px-2 py-0.5 rounded">${esc(j.id)}</span>
- ${statusBadge(j.status)}
+ ${statusBadge(j.status, j)}
  </div>
  <div>
  <div class="font-semibold text-sm text-slate-800">${esc(cust.name)} · <span class="font-normal text-xs text-slate-500">${esc(cust.mobile)}</span></div>
@@ -1870,7 +1873,36 @@
  `;
  } else if (job.status === STATUS.READY) {
  const balance = Math.max(0, Number(rep?.finalAmount || 0) - Number(job.advanceAmount || 0));
- actionCard = `
+ const isRejectedReady = Boolean(job.estimateRejected);
+ actionCard = isRejectedReady ? `
+ <div class="bg-rose-50/80 border-2 border-rose-400 rounded-2xl p-5 space-y-4">
+ <div class="flex flex-wrap items-center justify-between gap-2">
+ <div class="flex items-center gap-2 text-rose-900 font-bold text-sm">
+ <i data-lucide="alert-circle" class="w-5 h-5"></i> Ready Stock — REJECTED (ग्राहक ने अप्रूव नहीं किया)
+ </div>
+ <span class="px-2.5 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[11px] font-bold">PENDING RETURN</span>
+ </div>
+ <div class="bg-white border border-rose-200 rounded-xl p-3 text-xs text-slate-700 space-y-1">
+ <div><strong>खराबी / Findings:</strong> ${esc(insp?.findings || job.complaint || '—')}</div>
+ ${est?.finalEstimate !== '' && est?.finalEstimate != null ? `<div><strong>दिया गया एस्टीमेट:</strong> ${formatINR(est.finalEstimate)}</div>` : ''}
+ </div>
+ <div class="bg-white border border-rose-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-2">
+ <div class="text-xs font-semibold text-rose-900 shrink-0 flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> रखने की जगह (Location):</div>
+ <input id="ready-location-input" type="text" value="${esc(job.storageLocation || '')}" placeholder="e.g. अलमारी 2 – शेल्फ B" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+ <button type="button" onclick="saveReadyLocation('${job.id}')" class="px-3 py-1.5 rounded-lg bg-brand-900 text-white text-xs font-semibold shrink-0">Save Location</button>
+ </div>
+ <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+ <button type="button" onclick="reapproveRejectedJob('${job.id}')"
+ class="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+ <i data-lucide="check-circle-2" class="w-4 h-4"></i> Back Approve / Re-Approve Repair
+ </button>
+ <button type="button" onclick="openOtpModal('${job.id}', 'UNREPAIRED')"
+ class="py-3 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+ <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Unrepaired Return (OTP)
+ </button>
+ </div>
+ </div>
+ ` : `
  <div class="bg-emerald-50/80 border-2 border-emerald-400 rounded-2xl p-5 space-y-4">
  <div class="flex flex-wrap items-center justify-between gap-2">
  <div class="flex items-center gap-2 text-emerald-900 font-bold text-sm">
@@ -1975,7 +2007,7 @@
  </button>
  <div class="flex flex-wrap items-center gap-2.5">
  <h1 class="text-xl sm:text-2xl font-bold text-brand-900">${esc(job.id)}</h1>
- ${statusBadge(job.status)}
+ ${statusBadge(job.status, job)}
  </div>
  <p class="text-xs text-slate-500 mt-0.5">${esc(cust.name)} · ${esc(cust.mobile)} · ${esc(job.brand)} ${esc(job.model)}</p>
  </div>
@@ -2165,14 +2197,26 @@
  approvalStatus,
  updatedAt: new Date().toISOString()
  };
+ if (approvalStatus === 'REJECTED') {
+ job.estimateRejected = true;
+ job.status = STATUS.READY;
+ job.history.push({
+ status: STATUS.READY,
+ at: new Date().toISOString(),
+ note: `Estimate REJECTED by customer. Moved straight to READY stock (pending unrepaired return / re-approval).`
+ });
+ toast('Estimate REJECTED — जॉब सीधे READY सेक्शन में (REJECTED टैग के साथ) भेज दी गई है।');
+ } else {
+ job.estimateRejected = false;
  job.status = STATUS.ESTIMATE_PENDING;
  job.history.push({
  status: STATUS.ESTIMATE_PENDING,
  at: new Date().toISOString(),
  note: `Estimate updated: Final Estimate ${finalEstNum !== '' ? formatINR(finalEstNum) : 'not set'}, Final Approved ${parsedAgreed !== '' ? formatINR(parsedAgreed) : 'not set'} — Approval: ${approvalStatus}.`
  });
- saveDB();
  toast(`Estimate marked ${approvalStatus}${parsedAgreed !== '' ? ' (' + formatINR(parsedAgreed) + ')' : ''}.`);
+ }
+ saveDB();
  renderApp();
  }
 
@@ -2187,6 +2231,24 @@
  });
  saveDB();
  toast('Job moved to IN REPAIR.');
+ renderApp();
+ }
+
+ function reapproveRejectedJob(jobId) {
+ const job = DB.jobs.find(j => j.id === jobId);
+ if (!job) return;
+ job.estimateRejected = false;
+ const est = DB.estimates[jobId] || { jobId, initialMin: job.initialEstMin, initialMax: job.initialEstMax };
+ const finalAmt = (est.finalAgreed !== '' && est.finalAgreed != null) ? est.finalAgreed : ((est.finalEstimate !== '' && est.finalEstimate != null) ? est.finalEstimate : (job.initialEstMin || 0));
+ DB.estimates[jobId] = { ...est, finalAgreed: finalAmt, approvalStatus: 'APPROVED', updatedAt: new Date().toISOString() };
+ job.status = STATUS.IN_REPAIR;
+ job.history.push({
+ status: STATUS.IN_REPAIR,
+ at: new Date().toISOString(),
+ note: `Customer re-approved repair (${formatINR(finalAmt)}). Moved back from READY (REJECTED) to IN REPAIR.`
+ });
+ saveDB();
+ toast('Repair Back-Approved! जॉब अब IN REPAIR में आ गई है।');
  renderApp();
  }
 
@@ -2262,7 +2324,7 @@
  <div class="flex flex-wrap items-center justify-between gap-2">
  <div class="flex items-center gap-2">
  <span class="font-bold text-xs text-brand-900 bg-brand-50 px-2 py-0.5 rounded">${esc(j.id)}</span>
- ${statusBadge(j.status)}
+ ${statusBadge(j.status, j)}
  </div>
  <span class="text-[11px] text-slate-400">${formatDate(j.bookingDate)}</span>
  </div>
@@ -2297,7 +2359,7 @@
  return `
  <div class="fade-in max-w-4xl mx-auto space-y-5">
  <div>
- <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.7.0</span></h1>
+ <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.7.1</span></h1>
  <p class="text-xs text-slate-500 mt-0.5">Configure shop details, central Terms & Conditions, staff login, WhatsApp API & data backup.</p>
  </div>
 
@@ -5772,7 +5834,7 @@ function jsonResponse(obj) {
  function getAllTeamNamesForAssign() {
  const staff = (DB.settings && Array.isArray(DB.settings.staffList)) ? DB.settings.staffList : [];
  const names = staff
- .filter(s => s && s.name && (s.role === 'Engineer' || s.role === 'Admin' || s.role === 'Receptionist'))
+ .filter(s => s && s.name && (s.role === 'Engineer' || s.role === 'Admin'))
  .map(s => ({ name: s.name.trim(), role: s.role || 'Staff' }));
  // Ensure Owner / Admin is always selectable too
  if (!names.some(x => x.name.toLowerCase() === 'owner / admin' || x.name.toLowerCase() === 'admin')) {
