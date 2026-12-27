@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>OM CAM CARE v1.8.8 – Job Booking, Billing, Day Book & Inventory</title>
+ <title>OM CAM CARE v1.8.9 – Job Booking, Billing, Day Book & Inventory</title>
  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -5349,7 +5349,7 @@
  // =========================================================================
  // 12. GOOGLE SHEETS LIVE SYNC ENGINE (Apps Script Web App)
  // =========================================================================
- const APPS_SCRIPT_CODE = `// OM CAM CARE v1.8.8 - Google Sheets Live Sync Backend
+ const APPS_SCRIPT_CODE = `// OM CAM CARE v1.8.9 - Google Sheets Live Sync Backend
 // Google Sheet > Extensions > Apps Script. Deploy as Web App: Execute as Me, Who has access: Anyone.
 // NOTE: This endpoint is accessible to anyone who has its URL. Keep the URL private.
 
@@ -5358,13 +5358,42 @@ function doGet(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('_DB_JSON');
     if (!sheet || sheet.getLastRow() < 1) return jsonResponse({ ok: true, empty: true, db: null });
-    // Read every chunk, not just A1. Large databases are stored across column A.
+
+    // v1.8.9: chunks are stored as [sequence, text] in columns A:B.
+    // Use getValues() (not display formatting) and join only the text column.
     var lastRow = sheet.getLastRow();
-    var chunks = sheet.getRange(1, 1, lastRow, 1).getDisplayValues();
-    var raw = chunks.map(function(row) { return row[0] || ''; }).join('');
+    var rows = sheet.getRange(1, 1, lastRow, 2).getValues();
+    var parts = [];
+    rows.forEach(function(row) {
+      var seq = Number(row[0]);
+      if (seq >= 1 && row[1] !== '' && row[1] !== null && row[1] !== undefined) {
+        parts.push({ seq: seq, text: String(row[1]) });
+      }
+    });
+    parts.sort(function(a, b) { return a.seq - b.seq; });
+
+    // Backward compatibility: read the previous v1.8.8 format (JSON chunks in column A).
+    var raw = '';
+    if (parts.length) {
+      raw = parts.map(function(part) { return part.text; }).join('');
+    } else {
+      raw = rows.map(function(row) { return row[0] === null || row[0] === undefined ? '' : String(row[0]); }).join('');
+    }
     if (!raw) return jsonResponse({ ok: true, empty: true, db: null });
-    var db = JSON.parse(raw);
-    return jsonResponse({ ok: true, empty: false, db: db, updatedAt: sheet.getRange('B1').getDisplayValue() });
+
+    var db;
+    try {
+      db = JSON.parse(raw);
+    } catch (parseErr) {
+      throw new Error('Database JSON is incomplete/corrupt while joining ' + parts.length +
+        ' chunks (' + raw.length + ' characters). ' + String(parseErr));
+    }
+    return jsonResponse({
+      ok: true,
+      empty: false,
+      db: db,
+      updatedAt: sheet.getRange('D1').getDisplayValue()
+    });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) });
   }
@@ -5388,10 +5417,18 @@ function doPost(e) {
     var jsonStr = JSON.stringify(lightDb);
     var rawSheet = getOrCreateSheet(ss, '_DB_JSON');
     rawSheet.clearContents();
-    rawSheet.getRange('B1').setValue(new Date().toISOString());
-    var chunks = [];
-    for (var i = 0; i < jsonStr.length; i += 45000) chunks.push([jsonStr.substring(i, i + 45000)]);
-    if (chunks.length) rawSheet.getRange(1, 1, chunks.length, 1).setNumberFormat('@').setValues(chunks);
+
+    // Keep each cell comfortably below Google Sheets' 50,000-character limit.
+    // Sequence numbers prevent timestamps/metadata from being mixed into JSON.
+    var chunkSize = 30000;
+    var rows = [];
+    for (var i = 0, seq = 1; i < jsonStr.length; i += chunkSize, seq++) {
+      rows.push([seq, jsonStr.substring(i, i + chunkSize)]);
+    }
+    if (rows.length) {
+      rawSheet.getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
+    }
+    rawSheet.getRange('D1').setValue(new Date().toISOString());
 
     writeCustomersTab(ss, db.customers || []);
     writeJobsTab(ss, db);
@@ -5400,7 +5437,14 @@ function doPost(e) {
     writeRepairsTab(ss, db.repairs || {});
     writeDeliveriesTab(ss, db.deliveries || {});
     SpreadsheetApp.flush();
-    return jsonResponse({ ok: true, syncedAt: new Date().toISOString(), jobsCount: db.jobs.length, customersCount: db.customers.length, chunks: chunks.length });
+    return jsonResponse({
+      ok: true,
+      syncedAt: new Date().toISOString(),
+      jobsCount: db.jobs.length,
+      customersCount: db.customers.length,
+      chunks: rows.length,
+      characters: jsonStr.length
+    });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) });
   } finally {
