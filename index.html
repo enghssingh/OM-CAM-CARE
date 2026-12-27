@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>OM CAM CARE v1.7.5 – Job Booking, Billing, Day Book & Inventory</title>
+ <title>OM CAM CARE v1.8.7 – Job Booking, Billing, Day Book & Inventory</title>
  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -206,7 +206,7 @@
  <div class="w-14 h-14 mx-auto rounded-2xl bg-white/10 flex items-center justify-center mb-3 border border-white/20">
  <i data-lucide="camera" class="w-7 h-7 text-white"></i>
  </div>
- <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.7.5</span></h1>
+ <h1 class="text-xl font-bold tracking-tight">OM CAM CARE <span class="inline-block ml-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 align-middle">v1.8.7</span></h1>
  <p class="text-xs text-blue-200 mt-1">Camera Repair Service · जॉब बुकिंग व डिलीवरी मैनेजमेंट</p>
  </div>
  <form id="login-form" class="p-7 space-y-4">
@@ -241,7 +241,7 @@
  <i data-lucide="camera" class="w-5 h-5"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.5</span></div>
+ <div class="font-bold text-sm tracking-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.8.7</span></div>
  <div class="text-[11px] text-blue-200 truncate">Job & Delivery System</div>
  </div>
  </div>
@@ -265,7 +265,7 @@
  <i data-lucide="camera" class="w-4 h-4"></i>
  </div>
  <div class="min-w-0">
- <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.7.5</span></div>
+ <div class="font-bold text-sm leading-tight truncate flex items-center gap-1.5"><span>OM CAM CARE</span><span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 shrink-0">v1.8.7</span></div>
  <div class="text-[10px] text-blue-200 truncate" id="mobile-header-subtitle">Dashboard</div>
  </div>
  </div>
@@ -373,7 +373,7 @@
  'DELIVERED – UNREPAIRED': { label: 'Delivered – Unrepaired', hi: 'बिना रिपेयर वापसी', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500' }
  };
 
- const APP_VERSION = 'v1.7.5';
+ const APP_VERSION = 'v1.8.7';
  const DEFAULT_SETTINGS = {
  businessName: 'OM CAM CARE',
  tagline: 'Camera Repair Service',
@@ -579,7 +579,10 @@
  supplierPayments: [], // [{ id, supplierId, amount, mode, date, note, createdAt }]
  stockLogs: [], // [{ id, partId, jobId, delta, reason, date }]
  purchaseOrder: [], // [{ partId, orderQty }]
- expenses: [] // [{ id, date, time, category, note, amount, addedBy }]
+ expenses: [], // [{ id, date, time, category, note, amount, addedBy }]
+ buyers: [], // [{ id, name, mobile, address, gstin, createdAt }]
+ sales: [], // [{ id, billNo, buyerId, buyerName, buyerMobile, items:[{partId,name,qty,rate,amount}], baseTotal, gstPercent, gstAmount, grandTotal, paid, due, paymentMode, date, time, addedBy }]
+ buyerPayments: [] // [{ id, buyerId, amount, mode, date, note, createdAt }]
  };
  }
 
@@ -601,6 +604,9 @@
  if (!Array.isArray(merged.stockLogs)) merged.stockLogs = [];
  if (!Array.isArray(merged.purchaseOrder)) merged.purchaseOrder = [];
  if (!Array.isArray(merged.expenses)) merged.expenses = [];
+ if (!Array.isArray(merged.buyers)) merged.buyers = [];
+ if (!Array.isArray(merged.sales)) merged.sales = [];
+ if (!Array.isArray(merged.buyerPayments)) merged.buyerPayments = [];
  return merged;
  }
  }
@@ -898,23 +904,17 @@
  `;
  })()}
 
- <!-- v1.6: Day Book — Today's Advance, Expenses & Cash Summary -->
+ <!-- v1.8.7: Day Book — Accurate Cash In (Advance + Testing Charge), Expenses & Refunds -->
  ${(() => {
- const t = todayISO();
- const todaysAdvJobs = (DB.jobs || []).filter(j => j.bookingDate === t && Number(j.advanceAmount || 0) > 0);
- const todaysAdvance = todaysAdvJobs.reduce((s, j) => s + Number(j.advanceAmount || 0), 0);
- const todaysUnrepDel = Object.values(DB.deliveries || {}).filter(d => d.type === STATUS.DELIVERED_UNREPAIRED && (d.deliveredAt || '').slice(0, 10) === t);
- const todaysHandling = todaysUnrepDel.reduce((s, d) => s + Number(d.handlingChargeDeducted || 0), 0);
- const todaysRefund = todaysUnrepDel.reduce((s, d) => s + Number(d.refundAmount || 0), 0);
- const todaysExpList = (DB.expenses || []).filter(e => e.date === t);
- const todaysExpense = todaysExpList.reduce((s, e) => s + Number(e.amount || 0), 0);
- const netDay = todaysAdvance - todaysRefund - todaysExpense;
+ const d = getDayBookData(todayISO());
+ const totalIn = d.sumAdv + d.sumHandling;
+ const totalOut = d.sumExp + d.sumRefund;
  return `
  <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
  <div class="px-5 py-3.5 bg-emerald-50/70 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2">
  <div class="flex items-center gap-2">
  <i data-lucide="wallet" class="w-4 h-4 text-emerald-700"></i>
- <h2 class="font-bold text-sm text-emerald-950">Day Book — Advances &amp; Expenses (आज का हिसाब)</h2>
+ <h2 class="font-bold text-sm text-emerald-950">Day Book — Cash In, Testing Charge &amp; Expenses (आज का हिसाब)</h2>
  </div>
  <button onclick="openDayBookModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
  <i data-lucide="plus" class="w-3.5 h-3.5"></i> + खर्च / Day Book
@@ -922,19 +922,19 @@
  </div>
  <div class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
  <div class="rounded-xl bg-sky-50 border border-sky-200 p-3.5">
- <div class="text-[11px] font-bold text-sky-800 uppercase">आज का एडवांस (Advance In)</div>
- <div class="text-xl font-bold text-sky-950 mt-0.5">${formatINR(todaysAdvance)}</div>
- <div class="text-[10px] text-sky-700 mt-0.5">${todaysAdvJobs.length} बुकिंग${todaysHandling > 0 ? ' · टेस्टिंग चार्ज: ' + formatINR(todaysHandling) : ''}</div>
+ <div class="text-[11px] font-bold text-sky-800 uppercase">कुल आवक (Adv + Testing)</div>
+ <div class="text-xl font-bold text-sky-950 mt-0.5">${formatINR(totalIn)}</div>
+ <div class="text-[10px] text-sky-700 mt-0.5">Adv: ${formatINR(d.sumAdv)} (${d.advJobs.length}) · Testing: ${formatINR(d.sumHandling)} (${d.unrepDel.length})</div>
  </div>
  <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5">
- <div class="text-[11px] font-bold text-rose-800 uppercase">आज का खर्च (Expenses)</div>
- <div class="text-xl font-bold text-rose-900 mt-0.5">${formatINR(todaysExpense)}</div>
- <div class="text-[10px] text-rose-700 mt-0.5">${todaysExpList.length} खर्च${todaysRefund > 0 ? ' · रिफ़ंड: ' + formatINR(todaysRefund) : ''}</div>
+ <div class="text-[11px] font-bold text-rose-800 uppercase">कुल निकासी (Exp + Refund)</div>
+ <div class="text-xl font-bold text-rose-900 mt-0.5">${formatINR(totalOut)}</div>
+ <div class="text-[10px] text-rose-700 mt-0.5">Exp: ${formatINR(d.sumExp)} (${d.expList.length}) · Refund: ${formatINR(d.sumRefund)}</div>
  </div>
- <div class="rounded-xl ${netDay >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'} border p-3.5">
- <div class="text-[11px] font-bold ${netDay >= 0 ? 'text-emerald-800' : 'text-amber-800'} uppercase">नेट बैलेंस (Adv − Exp)</div>
- <div class="text-xl font-bold ${netDay >= 0 ? 'text-emerald-950' : 'text-amber-950'} mt-0.5">${formatINR(netDay)}</div>
- <div class="text-[10px] ${netDay >= 0 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">${formatDate(t)}</div>
+ <div class="rounded-xl ${d.net >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'} border p-3.5">
+ <div class="text-[11px] font-bold ${d.net >= 0 ? 'text-emerald-800' : 'text-amber-800'} uppercase">नेट कैश (In − Out)</div>
+ <div class="text-xl font-bold ${d.net >= 0 ? 'text-emerald-950' : 'text-amber-950'} mt-0.5">${formatINR(d.net)}</div>
+ <div class="text-[10px] ${d.net >= 0 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">${formatDate(d.date)}</div>
  </div>
  </div>
  </div>
@@ -959,7 +959,18 @@
  <div class="flex flex-wrap items-center gap-2">
  <span class="font-bold text-xs text-brand-900 bg-brand-50 px-2 py-0.5 rounded">${esc(j.id)}</span>
  ${statusBadge(j.status, j)}
- <span class="text-[11px] ${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? 'text-emerald-700 font-semibold' : 'text-slate-400'}">${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `Delivered: ${formatDateTime(DB.deliveries[j.id].deliveredAt)}` : `Due: ${formatDate(j.expectedDeliveryDate)}`}</span>
+ ${(() => {
+  if ((j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt) {
+    return `<span class="text-[11px] text-emerald-700 font-semibold">Delivered: ${formatDateTime(DB.deliveries[j.id].deliveredAt)}</span>`;
+  }
+  if (j.status === STATUS.READY) {
+    const rDate = getJobReadyDateISO(j);
+    const b = getJobBalanceBreakdown(j);
+    return `<span class="text-[11px] text-emerald-700 font-semibold">Ready: ${formatDate(rDate || todayISO())}</span>` +
+           (j.estimateRejected ? '' : ` <span class="text-[11px] font-bold text-brand-900 bg-emerald-100 px-2 py-0.5 rounded-full">Bal: ${formatINR(b.balance)}</span>`);
+  }
+  return `<span class="text-[11px] text-slate-400">Due: ${formatDate(j.expectedDeliveryDate)}</span>`;
+})()}
  </div>
  <div class="text-sm font-semibold text-slate-800 mt-1">${esc(cust.name)} <span class="text-slate-400 font-normal text-xs">· ${esc(cust.mobile)}</span></div>
  <div class="text-xs text-slate-500 truncate">${esc(j.brand)} ${esc(j.model)} — ${esc(j.complaint)}</div>
@@ -968,9 +979,9 @@
  <button onclick="openSlipModal('${j.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-medium" title="Receiving Slip">
  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
  </button>
- <button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="px-3.5 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold">
- Update
- </button>
+ ${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED)
+ ? `<button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="px-3.5 py-1.5 rounded-lg bg-slate-600 hover:bg-slate-700 text-white text-xs font-semibold">View</button>`
+ : `<button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="px-3.5 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold">Update</button>`}
  </div>
  </div>
  `;
@@ -1631,15 +1642,26 @@
  </td>
  <td class="py-3 px-4 text-xs text-slate-700">${esc(j.brand)} ${esc(j.model)}</td>
  <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">${formatDate(j.bookingDate)}</td>
- <td class="py-3 px-4 text-xs whitespace-nowrap">${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `<span class="font-semibold text-emerald-700">${formatDateTime(DB.deliveries[j.id].deliveredAt)}</span>` : `<span class="text-slate-600">${formatDate(j.expectedDeliveryDate)}</span>`}</td>
+ <td class="py-3 px-4 text-xs whitespace-nowrap">${(() => {
+  if ((j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt) {
+    return `<span class="font-semibold text-emerald-700">${formatDateTime(DB.deliveries[j.id].deliveredAt)}</span>`;
+  }
+  if (j.status === STATUS.READY) {
+    const rDate = getJobReadyDateISO(j);
+    const b = getJobBalanceBreakdown(j);
+    return `<div class="font-semibold text-emerald-700">Ready: ${formatDate(rDate || todayISO())}</div>` +
+           (j.estimateRejected ? '' : `<div class="text-[11px] font-bold text-brand-900">Bal: ${formatINR(b.balance)}</div>`);
+  }
+  return `<span class="text-slate-600">${formatDate(j.expectedDeliveryDate)}</span>`;
+})()}</td>
  <td class="py-3 px-4">${statusBadge(j.status, j)}</td>
  <td class="py-3 px-4 text-right whitespace-nowrap">
  <button onclick="openSlipModal('${j.id}')" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 mr-1" title="Receiving Slip PDF">
  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
  </button>
- <button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold">
- Update
- </button>
+ ${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED)
+ ? `<button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="px-3 py-1.5 rounded-lg bg-slate-600 hover:bg-slate-700 text-white text-xs font-semibold">View</button>`
+ : `<button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold">Update</button>`}
  </td>
  </tr>
  `;
@@ -1667,15 +1689,26 @@
  </div>
  <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
  <span>Booked: ${formatDate(j.bookingDate)}</span>
- <span>${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt ? `<strong class="text-emerald-700">Delivered: ${formatDateTime(DB.deliveries[j.id].deliveredAt)}</strong>` : `Due: ${formatDate(j.expectedDeliveryDate)}`}</span>
+ <span>${(() => {
+  if ((j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED) && DB.deliveries[j.id]?.deliveredAt) {
+    return `<strong class="text-emerald-700">Delivered: ${formatDateTime(DB.deliveries[j.id].deliveredAt)}</strong>`;
+  }
+  if (j.status === STATUS.READY) {
+    const rDate = getJobReadyDateISO(j);
+    const b = getJobBalanceBreakdown(j);
+    return `<strong class="text-emerald-700">Ready: ${formatDate(rDate || todayISO())}</strong>` +
+           (j.estimateRejected ? '' : ` · <strong class="text-brand-900">Bal: ${formatINR(b.balance)}</strong>`);
+  }
+  return `Due: ${formatDate(j.expectedDeliveryDate)}`;
+})()}</span>
  </div>
  <div class="flex gap-2 pt-1">
  <button onclick="openSlipModal('${j.id}')" class="flex-1 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1">
  <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Slip PDF
  </button>
- <button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="flex-1 py-2 rounded-lg bg-brand-900 text-white text-xs font-semibold">
- Update Job
- </button>
+ ${(j.status === STATUS.DELIVERED || j.status === STATUS.DELIVERED_UNREPAIRED)
+ ? `<button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="flex-1 py-2 rounded-lg bg-slate-600 text-white text-xs font-semibold">View Slip</button>`
+ : `<button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="flex-1 py-2 rounded-lg bg-brand-900 text-white text-xs font-semibold">Update Job</button>`}
  </div>
  </div>
  `;
@@ -1887,7 +1920,20 @@
  <div class="flex items-center gap-2 text-rose-900 font-bold text-sm">
  <i data-lucide="alert-circle" class="w-5 h-5"></i> Ready Stock — REJECTED (ग्राहक ने अप्रूव नहीं किया)
  </div>
+ <div class="flex flex-wrap items-center gap-2">
+ <button type="button" onclick="toggleReadyNameEdit()" class="px-2.5 py-1 rounded-lg border border-brand-300 bg-white hover:bg-brand-50 text-brand-900 text-[11px] font-bold inline-flex items-center gap-1">
+ <i data-lucide="pencil" class="w-3 h-3"></i> Edit Name
+ </button>
  <span class="px-2.5 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[11px] font-bold">PENDING RETURN</span>
+ </div>
+ </div>
+ <div id="ready-name-edit-box" class="hidden bg-white border border-brand-300 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+ <span class="font-bold text-brand-900 shrink-0">Customer Name सुधारें:</span>
+ <input id="ready-cust-name-input" type="text" value="${esc(cust.name)}" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold" />
+ <div class="flex gap-1.5 shrink-0">
+ <button type="button" onclick="saveReadyCustomerName('${job.id}')" class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold">Save Name</button>
+ <button type="button" onclick="toggleReadyNameEdit(true)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-semibold">Cancel</button>
+ </div>
  </div>
  <div class="bg-white border border-rose-200 rounded-xl p-3 text-xs text-slate-700 space-y-1">
  <div><strong>खराबी / Findings:</strong> ${esc(insp?.findings || job.complaint || '—')}</div>
@@ -1915,10 +1961,41 @@
  <div class="flex items-center gap-2 text-emerald-900 font-bold text-sm">
  <i data-lucide="check-circle-2" class="w-5 h-5"></i> Equipment Ready for Delivery (डिलीवरी के लिए तैयार)
  </div>
+ <div class="flex flex-wrap items-center gap-2">
+ <button type="button" onclick="toggleReadyNameEdit()" class="px-2.5 py-1 rounded-lg border border-brand-300 bg-white hover:bg-brand-50 text-brand-900 text-[11px] font-bold inline-flex items-center gap-1">
+ <i data-lucide="pencil" class="w-3 h-3"></i> Edit Name
+ </button>
  <div class="text-xs font-semibold text-emerald-800 bg-white border border-emerald-200 px-3 py-1 rounded-full">
- Balance Due: ${formatINR(balance)}
+ Ready: ${formatDate(getJobReadyDateISO(job) || todayISO())}
  </div>
  </div>
+ </div>
+ <div id="ready-name-edit-box" class="hidden bg-white border border-brand-300 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+ <span class="font-bold text-brand-900 shrink-0">Customer Name सुधारें:</span>
+ <input id="ready-cust-name-input" type="text" value="${esc(cust.name)}" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold" />
+ <div class="flex gap-1.5 shrink-0">
+ <button type="button" onclick="saveReadyCustomerName('${job.id}')" class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold">Save Name</button>
+ <button type="button" onclick="toggleReadyNameEdit(true)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-semibold">Cancel</button>
+ </div>
+ </div>
+ ${(() => {
+   const b = getJobBalanceBreakdown(job);
+   return `
+   <div class="bg-white border border-emerald-300 rounded-xl p-3.5 text-xs space-y-1.5 shadow-xs">
+     <div class="flex items-center justify-between text-slate-700">
+       <span>Total Cost / कुल बिल:</span>
+       <strong class="text-sm text-brand-900">${formatINR(b.total)}</strong>
+     </div>
+     <div class="flex items-center justify-between text-emerald-700">
+       <span>Advance Paid / जमा एडवांस (−):</span>
+       <strong class="text-sm">− ${formatINR(b.advance)}</strong>
+     </div>
+     <div class="flex items-center justify-between border-t border-emerald-200 pt-1.5 text-sm font-bold text-brand-900">
+       <span>Balance Amount / बाकी राशि:</span>
+       <span class="text-emerald-800">${formatINR(b.balance)}</span>
+     </div>
+   </div>`;
+ })()}
  <div class="bg-white border border-emerald-200 rounded-xl p-3 text-xs text-slate-700">
  <div class="font-semibold text-emerald-900 mb-1">Prefilled Ready Message:</div>
  <p class="leading-relaxed whitespace-pre-line">${esc(readyMsg)}</p>
@@ -1979,6 +2056,13 @@
  Verified Handover: <strong>${formatDateTime(del?.deliveredAt)}</strong> · ${esc(del?.verifiedVia || 'OTP Verified')}
  </p>
  ${del?.reason ? `<p class="text-xs text-rose-700 mt-1">Return Reason: ${esc(del.reason)}</p>` : ''}
+ ${job.status === STATUS.DELIVERED_UNREPAIRED ? (() => {
+   const _hAmt = Number(del?.handlingChargeDeducted || 0);
+   const _ge = (est?.finalEstimate !== '' && est?.finalEstimate != null) ? Number(est.finalEstimate) : ((est?.finalAgreed !== '' && est?.finalAgreed != null) ? Number(est.finalAgreed) : null);
+   const _df = (insp?.findings || '').trim();
+   return `${_df ? `<p class="text-xs text-indigo-900 mt-1">Diagnosed Problem: <strong>${esc(_df)}</strong></p>` : ''}
+   <p class="text-xs text-slate-700 mt-1">Estimate Given: <strong class="text-rose-800">${_ge != null ? formatINR(_ge) : '—'}</strong> · Testing Charge: <strong class="text-amber-800">${_hAmt > 0 ? formatINR(_hAmt) + ' (लिया गया)' : '₹0 (नहीं लिया गया)'}</strong></p>`;
+ })() : ''}
  </div>
  <div class="flex flex-col sm:items-end gap-2">
  ${job.status === STATUS.DELIVERED ? `
@@ -2045,19 +2129,50 @@
  <span>Booking Information (Read-Only)</span>
  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-open:rotate-180 transition"></i>
  </summary>
- <div class="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
- <div><div class="text-slate-400">Customer Name</div><div class="font-semibold text-slate-800 mt-0.5">${esc(cust.name)}</div></div>
- <div><div class="text-slate-400">Mobile</div><div class="font-semibold text-slate-800 mt-0.5">${esc(cust.mobile)}</div></div>
- <div><div class="text-slate-400">Address</div><div class="font-semibold text-slate-800 mt-0.5">${esc(cust.address)}</div></div>
- <div><div class="text-slate-400">Device</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.brand)} ${esc(job.model)}</div></div>
- <div><div class="text-slate-400">Serial Number</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.serialNumber)}</div></div>
- <div><div class="text-slate-400">${(job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED) ? 'Booking / Delivered Date' : 'Booking / Due Date'}</div><div class="font-semibold text-slate-800 mt-0.5">${formatDate(job.bookingDate)} → ${(job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED) && del?.deliveredAt ? `<span class="text-emerald-700">${formatDateTime(del.deliveredAt)}</span>` : formatDate(job.expectedDeliveryDate)}</div></div>
- <div class="sm:col-span-2 md:col-span-3"><div class="text-slate-400">Complaint</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.complaint)}</div></div>
- <div class="sm:col-span-2"><div class="text-slate-400">Accessories Received</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.accessories || 'None')}</div></div>
- <div><div class="text-slate-400">Initial Estimate</div><div class="font-semibold text-slate-800 mt-0.5">${formatINR(job.initialEstMin)} – ${formatINR(job.initialEstMax)}</div></div>
- <div><div class="text-slate-400">Advance Paid</div><div class="font-semibold text-slate-800 mt-0.5">${formatINR(job.advanceAmount || 0)} (${esc(job.advanceMode || 'Cash')})</div></div>
- <div class="sm:col-span-2"><div class="text-slate-400">Condition / Damage Note</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.conditionNote || '—')}</div></div>
- ${job.linkedPreviousJobId ? `<div class="sm:col-span-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-amber-900">Linked to Previous Repair Complaint: <strong>${esc(job.linkedPreviousJobId)}</strong></div>` : ''}
+ <div class="p-5 space-y-4 text-xs">
+ <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+   <div><div class="text-slate-400">Customer Name</div><div class="font-semibold text-slate-800 mt-0.5">${esc(cust.name)}</div></div>
+   <div><div class="text-slate-400">Mobile</div><div class="font-semibold text-slate-800 mt-0.5">${esc(cust.mobile)}</div></div>
+   <div><div class="text-slate-400">Address</div><div class="font-semibold text-slate-800 mt-0.5">${esc(cust.address)}</div></div>
+ </div>
+
+ <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
+   <div><div class="text-slate-400">Camera / Device (Brand &amp; Model)</div><div class="font-bold text-brand-900 mt-0.5">${esc(job.brand)} ${esc(job.model)}</div></div>
+   <div><div class="text-slate-400">Serial Number</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.serialNumber || '—')}</div></div>
+   <div><div class="text-slate-400">${(job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED) ? 'Booking / Delivered Date' : 'Booking / Due Date'}</div><div class="font-semibold text-slate-800 mt-0.5">${formatDate(job.bookingDate)} → ${(job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED) && del?.deliveredAt ? `<span class="text-emerald-700">${formatDateTime(del.deliveredAt)}</span>` : formatDate(job.expectedDeliveryDate)}</div></div>
+   <div class="sm:col-span-3"><div class="text-slate-400">Accessories Received</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.accessories || 'None')}</div></div>
+ </div>
+
+ ${(() => {
+   const _df = (insp?.findings || '').trim();
+   const _ge = (est?.finalEstimate !== '' && est?.finalEstimate != null) ? Number(est.finalEstimate) : ((est?.finalAgreed !== '' && est?.finalAgreed != null) ? Number(est.finalAgreed) : null);
+   const _hAmt = Number(del?.handlingChargeDeducted || 0);
+   const _priceLabel = (job.status === STATUS.DELIVERED_UNREPAIRED)
+     ? 'Estimate Given (दिया गया)'
+     : (job.status === STATUS.DELIVERED ? 'Final Amount' : (_ge != null ? 'Estimate Given (दिया गया)' : 'Initial Estimate'));
+   const _priceValue = (job.status === STATUS.DELIVERED)
+     ? formatINR(Number(rep?.finalAmount || est?.finalAgreed || est?.finalEstimate || 0))
+     : (_ge != null ? formatINR(_ge) : (formatINR(job.initialEstMin) + ' – ' + formatINR(job.initialEstMax)));
+
+   return `<div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+     <div class="sm:col-span-2 space-y-1">
+       <div class="text-[11px] font-bold text-indigo-800">${_df ? 'Diagnosed Problem (जाँच में मिली खराबी)' : 'Reported Complaint'}</div>
+       <div class="text-sm font-bold text-brand-900">${esc(_df || job.complaint)}</div>
+       ${_df ? `<div class="text-[11px] text-slate-500"><strong>Booking Complaint:</strong> ${esc(job.complaint)}</div>` : ''}
+     </div>
+     <div class="sm:text-right sm:border-l sm:border-indigo-200 sm:pl-3 space-y-1">
+       <div class="text-[11px] font-bold text-indigo-800">${_priceLabel}</div>
+       <div class="text-base font-bold ${job.status === STATUS.DELIVERED_UNREPAIRED ? 'text-rose-700' : 'text-brand-900'}">${_priceValue}</div>
+       ${job.status === STATUS.DELIVERED_UNREPAIRED ? `<div class="text-[11px] font-semibold text-amber-800">Testing Charge: ${_hAmt > 0 ? formatINR(_hAmt) + ' (लिया गया)' : '₹0 (नहीं लिया गया)'}</div>` : ''}
+     </div>
+   </div>`;
+ })()}
+
+ <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+   <div><div class="text-slate-400">Advance Paid</div><div class="font-semibold text-slate-800 mt-0.5">${formatINR(job.advanceAmount || 0)} (${esc(job.advanceMode || 'Cash')})</div></div>
+   <div class="sm:col-span-2"><div class="text-slate-400">Condition / Damage Note</div><div class="font-semibold text-slate-800 mt-0.5">${esc(job.conditionNote || '—')}</div></div>
+   ${job.linkedPreviousJobId ? `<div class="sm:col-span-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-amber-900">Linked to Previous Repair Complaint: <strong>${esc(job.linkedPreviousJobId)}</strong></div>` : ''}
+ </div>
  </div>
  </details>
 
@@ -2339,7 +2454,12 @@
  <span class="text-[11px] text-slate-400">${formatDate(j.bookingDate)}</span>
  </div>
  <div class="text-xs text-slate-800"><strong>Device:</strong> ${esc(j.brand)} ${esc(j.model)} <span class="text-slate-400">(S/N: ${esc(j.serialNumber || '—')})</span></div>
- <div class="text-xs text-slate-600"><strong>Complaint:</strong> ${esc(j.complaint)}</div>
+ ${(() => {
+   const _df = (DB.inspections[j.id]?.findings || '').trim();
+   return _df
+     ? `<div class="text-xs text-indigo-900"><strong>Diagnosed Problem:</strong> ${esc(_df)}</div>`
+     : `<div class="text-xs text-slate-600"><strong>Complaint:</strong> ${esc(j.complaint)}</div>`;
+ })()}
  ${rep ? `<div class="text-xs text-emerald-700"><strong>Repair Work:</strong> ${esc(rep.workDone)} (${formatINR(rep.finalAmount)})</div>` : ''}
  <div class="pt-1">
  <button onclick="navigate('job-detail', { jobId: '${j.id}' })" class="text-xs font-semibold text-brand-900 hover:underline flex items-center gap-1">
@@ -2369,7 +2489,7 @@
  return `
  <div class="fade-in max-w-4xl mx-auto space-y-5">
  <div>
- <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.7.5</span></h1>
+ <h1 class="text-xl sm:text-2xl font-bold text-brand-900 flex items-center gap-2"><span>Settings / सेटिंग्स</span><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v1.8.7</span></h1>
  <p class="text-xs text-slate-500 mt-0.5">Configure shop details, central Terms & Conditions, staff login, WhatsApp API & data backup.</p>
  </div>
 
@@ -2707,10 +2827,20 @@
  <p class="text-[11px] text-slate-600">Phone: ${esc(s.phone)}</p>
  </div>
  <div class="sm:text-right">
- <div class="inline-block bg-brand-900 text-white text-xs font-bold px-3 py-1 rounded">RECEIVING SLIP</div>
- <div class="text-sm font-bold text-brand-900 mt-2">Job ID: ${esc(job.id)}</div>
- <div class="text-[11px] text-slate-500">Booked: ${formatDate(job.bookingDate)}</div>
- <div class="text-[11px] text-slate-600 font-semibold">Expected Delivery: ${formatDate(job.expectedDeliveryDate)}</div>
+ ${(() => {
+   const isDel = job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED;
+   const delRec = DB.deliveries[job.id] || {};
+   if (isDel) {
+     return `<div class="inline-block ${job.status === STATUS.DELIVERED_UNREPAIRED ? 'bg-rose-700' : 'bg-emerald-700'} text-white text-xs font-bold px-3 py-1 rounded">${job.status === STATUS.DELIVERED_UNREPAIRED ? 'DELIVERY SLIP (UNREPAIRED)' : 'DELIVERY SLIP'}</div>
+     <div class="text-sm font-bold text-brand-900 mt-2">Job ID: ${esc(job.id)}</div>
+     <div class="text-[11px] text-slate-500">Booked: ${formatDate(job.bookingDate)}</div>
+     <div class="text-[11px] text-emerald-700 font-bold">Delivered: ${formatDateTime(delRec.deliveredAt)}</div>`;
+   }
+   return `<div class="inline-block bg-brand-900 text-white text-xs font-bold px-3 py-1 rounded">RECEIVING SLIP</div>
+   <div class="text-sm font-bold text-brand-900 mt-2">Job ID: ${esc(job.id)}</div>
+   <div class="text-[11px] text-slate-500">Booked: ${formatDate(job.bookingDate)}</div>
+   <div class="text-[11px] text-slate-600 font-semibold">Expected Delivery: ${formatDate(job.expectedDeliveryDate)}</div>`;
+ })()}
  </div>
  </div>
 
@@ -2738,19 +2868,79 @@
  <span class="font-bold">⚠️ Previous Repair Complaint (पुरानी शिकायत):</span> Old Job ID: <strong>${esc(job.linkedPreviousJobId)}</strong> · पिछली डिलीवरी तारीख: <strong>${prevDelTxt}</strong>
  </div>`;
  })() : ''}
- <div class="bg-white border border-slate-200 rounded-lg p-3">
- <span class="font-bold text-brand-900">Reported Complaint:</span> ${esc(job.complaint)}
- </div>
- <div class="grid grid-cols-2 gap-3">
- <div class="bg-brand-50 border border-brand-100 rounded-lg p-3">
- <div class="text-[10px] font-bold uppercase text-brand-700">Initial Estimated Amount</div>
- <div class="text-sm font-bold text-brand-900 mt-0.5">${formatINR(job.initialEstMin)} – ${formatINR(job.initialEstMax)}</div>
- </div>
- <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
- <div class="text-[10px] font-bold uppercase text-emerald-700">Advance Payment</div>
- <div class="text-sm font-bold text-emerald-900 mt-0.5">${formatINR(job.advanceAmount || 0)} (${esc(job.advanceMode || 'Cash')})</div>
- </div>
- </div>
+ ${(() => {
+   const _inspRec = DB.inspections[job.id] || {};
+   const _diagText = (_inspRec.findings || '').trim();
+   if (_diagText) {
+     return `<div class="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
+       <div><span class="font-bold text-brand-900">Diagnosed Problem (जाँच में मिली खराबी):</span> ${esc(_diagText)}</div>
+       <div class="text-[11px] text-slate-500"><strong>Booking Complaint:</strong> ${esc(job.complaint)}</div>
+     </div>`;
+   }
+   return `<div class="bg-white border border-slate-200 rounded-lg p-3">
+     <span class="font-bold text-brand-900">Reported Complaint:</span> ${esc(job.complaint)}
+   </div>`;
+ })()}
+ ${(() => {
+   const isDel = job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED;
+   const delRec = DB.deliveries[job.id] || {};
+   const repRec = DB.repairs[job.id] || {};
+   const estRec = DB.estimates[job.id] || {};
+   if (job.status === STATUS.DELIVERED_UNREPAIRED) {
+     const hAmt = Number(delRec.handlingChargeDeducted || 0);
+     const refAmt = Number(delRec.refundAmount || 0);
+     const givenEst = (estRec.finalEstimate !== '' && estRec.finalEstimate != null)
+       ? Number(estRec.finalEstimate)
+       : (estRec.finalAgreed !== '' && estRec.finalAgreed != null ? Number(estRec.finalAgreed) : null);
+     return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+       <div class="bg-rose-50 border border-rose-200 rounded-lg p-3">
+         <div class="text-[10px] font-bold uppercase text-rose-800">Estimate Given (दिया गया)</div>
+         <div class="text-sm font-bold text-rose-950 mt-0.5">${givenEst != null ? formatINR(givenEst) : formatINR(job.initialEstMin) + ' – ' + formatINR(job.initialEstMax)}</div>
+       </div>
+       <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+         <div class="text-[10px] font-bold uppercase text-amber-800">Testing Charge</div>
+         <div class="text-sm font-bold text-amber-950 mt-0.5">${hAmt > 0 ? formatINR(hAmt) + ' (लिया गया)' : '₹0 (नहीं लिया गया)'}</div>
+       </div>
+       <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+         <div class="text-[10px] font-bold uppercase text-slate-600">Advance Paid</div>
+         <div class="text-sm font-bold text-slate-900 mt-0.5">${formatINR(job.advanceAmount || 0)}</div>
+       </div>
+       <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+         <div class="text-[10px] font-bold uppercase text-emerald-700">Refunded Amount</div>
+         <div class="text-sm font-bold text-emerald-900 mt-0.5">${formatINR(refAmt)}</div>
+       </div>
+     </div>`;
+   }
+   if (job.status === STATUS.DELIVERED) {
+     const finalAmt = Number(repRec.finalAmount || estRec.finalAgreed || estRec.finalEstimate || 0);
+     const adv = Number(job.advanceAmount || 0);
+     const bal = Math.max(0, finalAmt - adv);
+     return `<div class="grid grid-cols-3 gap-3">
+       <div class="bg-brand-50 border border-brand-100 rounded-lg p-3">
+         <div class="text-[10px] font-bold uppercase text-brand-700">Final Amount</div>
+         <div class="text-sm font-bold text-brand-900 mt-0.5">${formatINR(finalAmt)}</div>
+       </div>
+       <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+         <div class="text-[10px] font-bold uppercase text-emerald-700">Advance Paid</div>
+         <div class="text-sm font-bold text-emerald-900 mt-0.5">${formatINR(adv)}</div>
+       </div>
+       <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+         <div class="text-[10px] font-bold uppercase text-slate-700">Balance Paid</div>
+         <div class="text-sm font-bold text-slate-900 mt-0.5">${formatINR(bal)}</div>
+       </div>
+     </div>`;
+   }
+   return `<div class="grid grid-cols-2 gap-3">
+     <div class="bg-brand-50 border border-brand-100 rounded-lg p-3">
+       <div class="text-[10px] font-bold uppercase text-brand-700">Initial Estimated Amount</div>
+       <div class="text-sm font-bold text-brand-900 mt-0.5">${formatINR(job.initialEstMin)} – ${formatINR(job.initialEstMax)}</div>
+     </div>
+     <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+       <div class="text-[10px] font-bold uppercase text-emerald-700">Advance Payment</div>
+       <div class="text-sm font-bold text-emerald-900 mt-0.5">${formatINR(job.advanceAmount || 0)} (${esc(job.advanceMode || 'Cash')})</div>
+     </div>
+   </div>`;
+ })()}
  </div>
 
  <div class="border-t border-slate-200 pt-3">
@@ -2778,7 +2968,9 @@
  `*🧾 जॉब विवरण (Job Details)*`,
  `• Job ID: *${job.id}*`,
  `• Booking Date: ${formatDate(job.bookingDate)}`,
- `• Expected Delivery: *${formatDate(job.expectedDeliveryDate)}*`,
+ ...(job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED
+   ? [`• Status: *${job.status}*`, `• Delivered On: *${formatDateTime(DB.deliveries[job.id]?.deliveredAt)}*`]
+   : [`• Expected Delivery: *${formatDate(job.expectedDeliveryDate)}*`]),
  ``,
  `*👤 ग्राहक विवरण (Customer Details)*`,
  `• Name: ${cust.name}`,
@@ -2788,13 +2980,27 @@
  `*📷 उपकरण विवरण (Device Details)*`,
  `• Brand & Model: ${job.brand} ${job.model}`,
  `• Serial No.: ${job.serialNumber || '—'}`,
- `• Complaint: ${job.complaint}`,
+ (() => {
+   const _df = (DB.inspections[job.id]?.findings || '').trim();
+   return _df ? `• Diagnosed Problem: *${_df}*` : `• Complaint: ${job.complaint}`;
+ })(),
  ...(job.linkedPreviousJobId ? [`• Old Job Ref: *${job.linkedPreviousJobId}* (Delivered: ${DB.deliveries[job.linkedPreviousJobId]?.deliveredAt ? formatDate(DB.deliveries[job.linkedPreviousJobId].deliveredAt) : '—'})`] : []),
  `• Accessories: ${job.accessories || 'None'}`,
  ``,
  `*💰 अनुमानित खर्च व भुगतान*`,
- `• Initial Estimate: ${formatINR(job.initialEstMin)} – ${formatINR(job.initialEstMax)}`,
- `• Advance Paid: ${formatINR(job.advanceAmount || 0)} (${job.advanceMode || 'Cash'})`,
+ ...(job.status === STATUS.DELIVERED_UNREPAIRED
+   ? [(() => {
+        const _er = DB.estimates[job.id] || {};
+        const _ge = (_er.finalEstimate !== '' && _er.finalEstimate != null) ? Number(_er.finalEstimate) : ((_er.finalAgreed !== '' && _er.finalAgreed != null) ? Number(_er.finalAgreed) : null);
+        return `• Final Estimate Given: *${_ge != null ? formatINR(_ge) : formatINR(job.initialEstMin) + ' – ' + formatINR(job.initialEstMax)}*`;
+      })(),
+      `• Testing / Handling Charge: *${Number(DB.deliveries[job.id]?.handlingChargeDeducted || 0) > 0 ? formatINR(DB.deliveries[job.id].handlingChargeDeducted) + ' (लिया गया)' : '₹0 (नहीं लिया गया)'}*`,
+      `• Advance Paid: ${formatINR(job.advanceAmount || 0)} | Refunded: *${formatINR(DB.deliveries[job.id]?.refundAmount || 0)}*`]
+   : job.status === STATUS.DELIVERED
+     ? [`• Final Amount: *${formatINR(Number(DB.repairs[job.id]?.finalAmount || DB.estimates[job.id]?.finalAgreed || 0))}*`,
+        `• Advance Paid: ${formatINR(job.advanceAmount || 0)} | Balance Paid: *${formatINR(Math.max(0, Number(DB.repairs[job.id]?.finalAmount || DB.estimates[job.id]?.finalAgreed || 0) - Number(job.advanceAmount || 0)))}*`]
+     : [`• Initial Estimate: ${formatINR(job.initialEstMin)} – ${formatINR(job.initialEstMax)}`,
+        `• Advance Paid: ${formatINR(job.advanceAmount || 0)} (${job.advanceMode || 'Cash'})`]),
  ``,
  `डिलीवरी के समय Job ID और रजिस्टर्ड मोबाइल नंबर साथ रखें (OTP सत्यापन अनिवार्य है)।`,
  `धन्यवाद!`
@@ -2831,7 +3037,8 @@
  doc.text(`${s.tagline} | Mob: ${s.phone || ''}`, 40, 70);
 
  doc.setFontSize(11); doc.setFont('helvetica', 'bold');
- doc.text('RECEIVING SLIP', 555, 38, { align: 'right' });
+ const _isDelPdf = job.status === STATUS.DELIVERED || job.status === STATUS.DELIVERED_UNREPAIRED;
+ doc.text(_isDelPdf ? (job.status === STATUS.DELIVERED_UNREPAIRED ? 'DELIVERY SLIP (UNREPAIRED)' : 'DELIVERY SLIP') : 'RECEIVING SLIP', 555, 38, { align: 'right' });
  doc.setFontSize(10);
  doc.text(`Job ID: ${job.id}`, 555, 56, { align: 'right' });
  doc.setFont('helvetica', 'normal');
@@ -2855,7 +3062,7 @@
  y += 16;
  const addrLines = doc.splitTextToSize(`Address: ${cust.address}`, 240);
  doc.text(addrLines, 40, y);
- doc.text(`Expected Delivery: ${formatDate(job.expectedDeliveryDate)}`, 310, y);
+ doc.text(_isDelPdf ? `Delivered On: ${formatDateTime(DB.deliveries[job.id]?.deliveredAt)}` : `Expected Delivery: ${formatDate(job.expectedDeliveryDate)}`, 310, y);
 
  y += Math.max(addrLines.length * 14, 24) + 20;
  doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
@@ -2871,7 +3078,8 @@
  y += 16;
  doc.setFont('helvetica', 'normal');
  }
- const compLines = doc.splitTextToSize(`Complaint: ${job.complaint}`, 510);
+ const _pdfDiag = (DB.inspections[job.id]?.findings || '').trim();
+ const compLines = doc.splitTextToSize(_pdfDiag ? `Diagnosed Problem: ${_pdfDiag}` : `Complaint: ${job.complaint}`, 510);
  doc.text(compLines, 40, y);
  y += compLines.length * 14 + 8;
  doc.text(`Accessories Received: ${job.accessories || 'None'}`, 40, y);
@@ -2880,8 +3088,23 @@
  doc.setFillColor(242, 246, 250);
  doc.rect(40, y, 515, 48, 'F');
  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
- doc.text(`Initial Estimate: Rs. ${Number(job.initialEstMin).toLocaleString('en-IN')} - Rs. ${Number(job.initialEstMax).toLocaleString('en-IN')}`, 55, y + 20);
- doc.text(`Advance Paid: Rs. ${Number(job.advanceAmount || 0).toLocaleString('en-IN')} (${job.advanceMode || 'Cash'})`, 55, y + 36);
+ if (job.status === STATUS.DELIVERED_UNREPAIRED) {
+   const _hAmt = Number(DB.deliveries[job.id]?.handlingChargeDeducted || 0);
+   const _refAmt = Number(DB.deliveries[job.id]?.refundAmount || 0);
+   const _er = DB.estimates[job.id] || {};
+   const _ge = (_er.finalEstimate !== '' && _er.finalEstimate != null) ? Number(_er.finalEstimate) : ((_er.finalAgreed !== '' && _er.finalAgreed != null) ? Number(_er.finalAgreed) : null);
+   const _geTxt = _ge != null ? 'Rs. ' + _ge.toLocaleString('en-IN') : ('Rs. ' + Number(job.initialEstMin || 0).toLocaleString('en-IN') + ' - Rs. ' + Number(job.initialEstMax || 0).toLocaleString('en-IN'));
+   doc.text(`Estimate Given: ${_geTxt}  |  Testing Charge: ${_hAmt > 0 ? 'Rs. ' + _hAmt.toLocaleString('en-IN') + ' (Charged)' : 'Rs. 0 (Not Charged)'}`, 55, y + 20);
+   doc.text(`Advance: Rs. ${Number(job.advanceAmount || 0).toLocaleString('en-IN')} | Refunded: Rs. ${_refAmt.toLocaleString('en-IN')}`, 55, y + 36);
+ } else if (job.status === STATUS.DELIVERED) {
+   const _finAmt = Number(DB.repairs[job.id]?.finalAmount || DB.estimates[job.id]?.finalAgreed || 0);
+   const _advAmt = Number(job.advanceAmount || 0);
+   doc.text(`Final Repair Amount: Rs. ${_finAmt.toLocaleString('en-IN')}`, 55, y + 20);
+   doc.text(`Advance Paid: Rs. ${_advAmt.toLocaleString('en-IN')} | Balance Paid: Rs. ${Math.max(0, _finAmt - _advAmt).toLocaleString('en-IN')}`, 55, y + 36);
+ } else {
+   doc.text(`Initial Estimate: Rs. ${Number(job.initialEstMin).toLocaleString('en-IN')} - Rs. ${Number(job.initialEstMax).toLocaleString('en-IN')}`, 55, y + 20);
+   doc.text(`Advance Paid: Rs. ${Number(job.advanceAmount || 0).toLocaleString('en-IN')} (${job.advanceMode || 'Cash'})`, 55, y + 36);
+ }
 
  y += 80;
  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
@@ -3038,7 +3261,10 @@
  body.innerHTML = `
  <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
  <div class="font-bold text-brand-900">${esc(job.id)} — ${esc(job.brand)} ${esc(job.model)}</div>
- <div class="text-slate-600">Customer: <strong>${esc(cust.name)}</strong> (${esc(cust.mobile)})</div>
+ <div class="flex flex-wrap items-center justify-between gap-2 text-slate-600">
+   <div>Customer: <strong id="otp-cust-name-lbl">${esc(cust.name)}</strong> (${esc(cust.mobile)})</div>
+   ${!isUnrepaired ? `<button type="button" onclick="editOtpCustomerName('${esc(job.id)}', '${esc(cust.customerId || job.customerId)}')" class="px-2.5 py-1 rounded-lg border border-brand-300 bg-white hover:bg-brand-50 text-brand-900 text-[11px] font-bold">Edit Name</button>` : ''}
+ </div>
  </div>
  ${isUnrepaired ? `
  ${(() => {
@@ -3417,15 +3643,21 @@
  const stats = getInventoryStats();
  const tabs = [
  { id: 'parts', label: 'Parts / स्टॉक', icon: 'boxes' },
+ { id: 'sale', label: 'Direct Sale / कैश बिल', icon: 'receipt' },
+ { id: 'buyers', label: 'Buyers / खरीदार', icon: 'users' },
  { id: 'po', label: `Order List (${(DB.purchaseOrder || []).length})`, icon: 'shopping-cart' },
  { id: 'stockin', label: 'Stock In / खरीद', icon: 'package-plus' },
- { id: 'suppliers', label: 'Suppliers / दुकानदार', icon: 'store' }
+ { id: 'suppliers', label: 'Suppliers / दुकानदार', icon: 'store' },
+ { id: 'gst', label: 'GST Report (CA)', icon: 'file-spreadsheet' }
  ];
  let content = '';
  if (state.invTab === 'parts') content = renderInvPartsTab();
+ else if (state.invTab === 'sale') content = renderInvDirectSaleTab();
+ else if (state.invTab === 'buyers') content = renderInvBuyersTab();
  else if (state.invTab === 'po') content = renderInvPOTab();
  else if (state.invTab === 'stockin') content = renderInvStockInTab();
  else if (state.invTab === 'suppliers') content = renderInvSuppliersTab();
+ else if (state.invTab === 'gst') content = renderInvGSTReportTab();
 
  return `
  <div class="fade-in space-y-5">
@@ -4255,6 +4487,11 @@
  <span><strong>⭐ Include Google Review Link</strong></span>
  ${revUrl ? '<span class="ml-auto text-[10px] font-bold text-emerald-700">✅ Ready</span>' : '<span class="ml-auto text-[10px] font-bold text-rose-600">⚠️ Settings में लिंक डालें</span>'}
  </label>
+ <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-2">
+   <div class="text-[11px] font-bold text-brand-900 shrink-0">Customer Name (Delivery Edit):</div>
+   <input id="fb-cust-name" type="text" value="${esc(getCustomer(job.customerId).name)}" placeholder="Customer Name" class="flex-1 border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-xs font-semibold" />
+   <button type="button" onclick="saveDeliveryCustomerName()" class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-[11px] font-bold shrink-0">Update Name</button>
+ </div>
  <div id="fb-preview-card" class="border border-slate-200 rounded-xl p-4 space-y-2 bg-white"></div>
  <div class="grid grid-cols-2 gap-2 pt-1">
  <button type="button" onclick="shareFinalBillPDF()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5">
@@ -4549,7 +4786,7 @@
  if (!isAdmin()) {
  return `<div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center text-sm text-rose-800 font-semibold">यह सेक्शन (कमाई / Revenue ग्राफ) सिर्फ़ Admin लॉगिन के लिए है।</div>`;
  }
- const mode = state.reportMode || 'DELIVERED';
+ const mode = state.reportMode === 'ADV_DEL' ? 'ADV_DEL' : 'DELIVERED';
  const now = new Date();
  const months = [];
  for (let i = 11; i >= 0; i--) {
@@ -4561,26 +4798,51 @@
  const monthMap = Object.fromEntries(months.map(m => [m.key, m]));
  const yearMap = {};
 
- let totalRev = 0, totalExp = 0, countedJobs = 0;
- (DB.jobs || []).forEach(j => {
- let amt = 0;
- let dtStr = '';
- if (j.status === STATUS.DELIVERED || (mode === 'ALL' && j.status === STATUS.READY)) {
- const rep = DB.repairs[j.id];
- amt = Number(rep?.finalAmount || 0);
- dtStr = (DB.deliveries[j.id]?.deliveredAt || rep?.completionDate || j.bookingDate || todayISO()).slice(0, 10);
- } else if (j.status === STATUS.DELIVERED_UNREPAIRED) {
- const del = DB.deliveries[j.id];
- amt = Number(del?.handlingChargeDeducted || 0);
- dtStr = (del?.deliveredAt || j.bookingDate || todayISO()).slice(0, 10);
- }
+ let totalRev = 0, totalExp = 0, countedJobs = 0, totalAdvCounted = 0, totalHandlingCounted = 0;
+ const addRev = (amt, dtStr) => {
  if (amt <= 0) return;
- const ym = dtStr.slice(0, 7);
- const yr = dtStr.slice(0, 4);
- totalRev += amt; countedJobs++;
+ const ym = (dtStr || todayISO()).slice(0, 7);
+ const yr = (dtStr || todayISO()).slice(0, 4);
+ totalRev += amt;
  if (monthMap[ym]) monthMap[ym].rev += amt;
  if (!yearMap[yr]) yearMap[yr] = { year: yr, rev: 0, exp: 0 };
  yearMap[yr].rev += amt;
+ };
+ (DB.jobs || []).forEach(j => {
+ const del = DB.deliveries[j.id];
+ const rep = DB.repairs[j.id];
+ const adv = Number(j.advanceAmount || 0);
+ const handling = Number(del?.handlingChargeDeducted || 0);
+ const refund = Number(del?.refundAmount || 0);
+ const isUnrep = j.status === STATUS.DELIVERED_UNREPAIRED;
+ const isDel = j.status === STATUS.DELIVERED;
+
+ if (mode === 'DELIVERED') {
+ if (isDel) {
+ const amt = Number(rep?.finalAmount || 0);
+ const dtStr = (del?.deliveredAt || rep?.completionDate || j.bookingDate || todayISO()).slice(0, 10);
+ if (amt > 0) { addRev(amt, dtStr); countedJobs++; }
+ } else if (isUnrep) {
+ const dtStr = (del?.deliveredAt || j.bookingDate || todayISO()).slice(0, 10);
+ // Net earned on unrepaired return: handling charge (if any) minus any refund
+ const netUnrep = Math.max(0, handling > 0 ? handling : (adv - refund));
+ if (netUnrep > 0) { addRev(netUnrep, dtStr); countedJobs++; totalHandlingCounted += netUnrep; }
+ }
+ } else {
+ // ADV_DEL: Advance + Delivered (no double-counting advance on unrepaired returns)
+ if (isDel) {
+ const amt = Number(rep?.finalAmount || 0);
+ const dtStr = (del?.deliveredAt || rep?.completionDate || j.bookingDate || todayISO()).slice(0, 10);
+ if (amt > 0) { addRev(amt, dtStr); countedJobs++; }
+ } else if (isUnrep) {
+ const dtStr = (del?.deliveredAt || j.bookingDate || todayISO()).slice(0, 10);
+ const netUnrep = Math.max(0, handling > 0 ? handling : (adv - refund));
+ if (netUnrep > 0) { addRev(netUnrep, dtStr); countedJobs++; totalHandlingCounted += netUnrep; }
+ } else if (adv > 0) {
+ const dtStr = (j.bookingDate || todayISO()).slice(0, 10);
+ addRev(adv, dtStr); totalAdvCounted += adv;
+ }
+ }
  });
 
  (DB.purchases || []).forEach(p => {
@@ -4608,7 +4870,7 @@
  </div>
  <div class="flex gap-1.5">
  <button onclick="state.reportMode='DELIVERED'; renderApp()" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === 'DELIVERED' ? 'bg-brand-900 text-white border-brand-900' : 'bg-white text-slate-700 border-slate-200'}">Delivered Only</button>
- <button onclick="state.reportMode='ALL'; renderApp()" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === 'ALL' ? 'bg-brand-900 text-white border-brand-900' : 'bg-white text-slate-700 border-slate-200'}">Ready + Delivered</button>
+ <button onclick="state.reportMode='ADV_DEL'; renderApp()" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${mode === 'ADV_DEL' ? 'bg-brand-900 text-white border-brand-900' : 'bg-white text-slate-700 border-slate-200'}">Advance + Delivered</button>
  </div>
  </div>
 
@@ -5333,7 +5595,10 @@ function jsonResponse(obj) {
  supplierPayments: Array.isArray(data.db.supplierPayments) ? data.db.supplierPayments : (DB.supplierPayments || []),
  stockLogs: Array.isArray(data.db.stockLogs) ? data.db.stockLogs : (DB.stockLogs || []),
  purchaseOrder: Array.isArray(data.db.purchaseOrder) ? data.db.purchaseOrder : (DB.purchaseOrder || []),
- expenses: Array.isArray(data.db.expenses) ? data.db.expenses : (DB.expenses || [])
+ expenses: Array.isArray(data.db.expenses) ? data.db.expenses : (DB.expenses || []),
+ buyers: Array.isArray(data.db.buyers) ? data.db.buyers : (DB.buyers || []),
+ sales: Array.isArray(data.db.sales) ? data.db.sales : (DB.sales || []),
+ buyerPayments: Array.isArray(data.db.buyerPayments) ? data.db.buyerPayments : (DB.buyerPayments || [])
  };
  _syncState = 'synced';
  saveDB(true);
@@ -5560,23 +5825,51 @@ function jsonResponse(obj) {
  m.className = 'fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto';
  document.body.appendChild(m);
  }
- const t = todayISO();
- const todaysAdvJobs = (DB.jobs || []).filter(j => j.bookingDate === t && Number(j.advanceAmount || 0) > 0);
- const todaysExp = (DB.expenses || []).filter(e => e.date === t);
- const sumAdv = todaysAdvJobs.reduce((s, j) => s + Number(j.advanceAmount || 0), 0);
- const sumExp = todaysExp.reduce((s, e) => s + Number(e.amount || 0), 0);
+ const dbData = getDayBookData(todayISO());
+ const t = dbData.date;
+ const todaysAdvJobs = dbData.advJobs;
+ const todaysExp = dbData.expList;
+ const sumAdv = dbData.sumAdv;
+ const sumHandling = dbData.sumHandling;
+ const sumRefund = dbData.sumRefund;
+ const sumExp = dbData.sumExp;
+ const totalIn = dbData.totalIn;
+ const netBal = dbData.net;
 
  m.innerHTML = `
  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col fade-in">
  <div class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between">
- <div class="font-bold text-sm flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4"></i> Day Book — आज का एडवांस व खर्च (${formatDate(t)})</div>
+ <div class="font-bold text-sm flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4"></i> Day Book — आज का हिसाब (${formatDate(t)})</div>
  <button type="button" onclick="document.getElementById('modal-daybook').classList.add('hidden')" class="p-1 rounded hover:bg-white/10">✕</button>
  </div>
  <div class="p-5 overflow-y-auto space-y-4 text-xs">
  <div class="grid grid-cols-3 gap-2.5 text-center">
- <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5"><div class="text-sky-700 font-bold">Advance In</div><div class="text-base font-bold text-sky-950">${formatINR(sumAdv)}</div></div>
- <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5"><div class="text-rose-700 font-bold">Expenses</div><div class="text-base font-bold text-rose-900">${formatINR(sumExp)}</div></div>
- <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5"><div class="text-emerald-700 font-bold">Net Balance</div><div class="text-base font-bold text-emerald-950">${formatINR(sumAdv - sumExp)}</div></div>
+ <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5">
+ <div class="text-sky-700 font-bold">Total In</div>
+ <div class="text-base font-bold text-sky-950">${formatINR(totalIn)}</div>
+ <div class="text-[10px] text-sky-700">Adv ${formatINR(sumAdv)} + Test ${formatINR(sumHandling)}</div>
+ </div>
+ <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5">
+ <div class="text-rose-700 font-bold">Total Out</div>
+ <div class="text-base font-bold text-rose-900">${formatINR(sumExp + sumRefund)}</div>
+ <div class="text-[10px] text-rose-700">Exp ${formatINR(sumExp)} + Ref ${formatINR(sumRefund)}</div>
+ </div>
+ <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+ <div class="text-emerald-700 font-bold">Net Balance</div>
+ <div class="text-base font-bold text-emerald-950">${formatINR(netBal)}</div>
+ <div class="text-[10px] text-emerald-700">In − Out</div>
+ </div>
+ </div>
+ <div class="flex flex-wrap gap-2">
+ <button type="button" onclick="printDayBookReport()" class="flex-1 min-w-[110px] py-2 px-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-bold flex items-center justify-center gap-1.5">
+ <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Day Book
+ </button>
+ <button type="button" onclick="downloadDayBookPDF()" class="flex-1 min-w-[120px] py-2 px-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold flex items-center justify-center gap-1.5">
+ <i data-lucide="download" class="w-3.5 h-3.5"></i> Download PDF
+ </button>
+ <button type="button" onclick="sendDayBookToAdminWA()" class="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5">
+ <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Admin WA Report
+ </button>
  </div>
 
  <form onsubmit="addExpenseEntry(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
@@ -5615,6 +5908,19 @@ function jsonResponse(obj) {
  </div>
 
  <div>
+ <div class="font-bold text-slate-800 mb-1.5">आज के टेस्टिंग / हैंडलिंग चार्ज (${dbData.unrepDel.length})</div>
+ ${dbData.unrepDel.length === 0 ? `<div class="text-slate-400 mb-3">आज कोई अनरिपेयर्ड टेस्टिंग चार्ज नहीं है।</div>` : `
+ <div class="divide-y border border-amber-200 rounded-xl overflow-hidden mb-3">
+ ${dbData.unrepDel.map(d => {
+   const j = DB.jobs.find(x => x.id === d.jobId);
+   const c = j ? getCustomer(j.customerId) : { name: '—' };
+   return `<div class="px-3 py-2 flex items-center justify-between bg-amber-50/50">
+     <div><strong>${esc(d.jobId)}</strong> · ${esc(c.name)} <span class="text-slate-500">(Refund: ${formatINR(d.refundAmount || 0)})</span></div>
+     <span class="font-bold text-emerald-800">+ ${formatINR(d.handlingChargeDeducted || 0)}</span>
+   </div>`;
+ }).join('')}
+ </div>
+ `}
  <div class="font-bold text-slate-800 mb-1.5">आज के एडवांस (${todaysAdvJobs.length})</div>
  ${todaysAdvJobs.length === 0 ? `<div class="text-slate-400">आज किसी बुकिंग में एडवांस नहीं आया।</div>` : `
  <div class="divide-y border border-slate-200 rounded-xl overflow-hidden">
@@ -5683,7 +5989,10 @@ function jsonResponse(obj) {
  <form onsubmit="submitInstantDelivery(event, '${esc(job.id)}')" class="p-5 space-y-3 text-xs">
  <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
  <div class="font-bold text-brand-900">${esc(job.id)} — ${esc(job.brand)} ${esc(job.model)}</div>
- <div class="text-slate-600">Customer: <strong>${esc(cust.name)}</strong> (${esc(cust.mobile)})</div>
+ <div class="flex flex-wrap items-center justify-between gap-2 text-slate-600">
+   <div>Customer: <strong id="otp-cust-name-lbl">${esc(cust.name)}</strong> (${esc(cust.mobile)})</div>
+   <button type="button" onclick="editOtpCustomerName('${esc(job.id)}', '${esc(cust.customerId || job.customerId)}')" class="px-2.5 py-1 rounded-lg border border-brand-300 bg-white hover:bg-brand-50 text-brand-900 text-[11px] font-bold">Edit Name</button>
+ </div>
  </div>
  <div>
  <label class="block font-bold text-slate-700 mb-1">क्या खराबी थी (Fault Found) *</label>
@@ -5936,6 +6245,815 @@ function jsonResponse(obj) {
  const custInp = document.getElementById('bk-cust-name');
  if (custBox && custInp && !custBox.contains(e.target) && e.target !== custInp) custBox.classList.add('hidden');
  });
+
+
+ function getJobReadyDateISO(job) {
+   if (!job) return '';
+   const rep = DB.repairs && DB.repairs[job.id];
+   if (rep && rep.completionDate) return rep.completionDate;
+   const hist = Array.isArray(job.history) ? [...job.history].reverse() : [];
+   const rEntry = hist.find(h => h.status === STATUS.READY);
+   if (rEntry && rEntry.at) return rEntry.at;
+   return '';
+ }
+ function getJobBalanceBreakdown(job) {
+   if (!job) return { total: 0, advance: 0, balance: 0 };
+   const rep = (DB.repairs && DB.repairs[job.id]) || {};
+   const est = (DB.estimates && DB.estimates[job.id]) || {};
+   const total = Number(
+     rep.finalAmount != null && rep.finalAmount !== '' ? rep.finalAmount
+     : (est.finalAgreed != null && est.finalAgreed !== '' ? est.finalAgreed
+     : (est.finalEstimate != null && est.finalEstimate !== '' ? est.finalEstimate : 0))
+   );
+   const advance = Number(job.advanceAmount || 0);
+   const balance = Math.max(0, total - advance);
+   return { total, advance, balance };
+ }
+
+ // =========================================================================
+ // 19. v1.8.7 AUTO-CAPITALIZE AFTER START, SPACE, COMMA & FULL STOP
+ // =========================================================================
+ function autoCapText(val) {
+   return String(val || '').replace(/(^|[\s,.]+)([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase());
+ }
+ document.addEventListener('input', (e) => {
+   const el = e.target;
+   if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+   if (el.tagName === 'INPUT') {
+     const t = (el.type || 'text').toLowerCase();
+     if (!['text', 'search'].includes(t)) return;
+   }
+   const skipIds = new Set([
+     'login-user', 'login-pass', 'set-user', 'set-pin', 'set-wa-url', 'set-wa-pid',
+     'set-sheets-url', 'set-upi-id', 'set-review-url', 'stf-user', 'stf-pin',
+     'backup-json-textarea', 'import-json-textarea', 'apps-script-code-box',
+     'bk-serial', 'pf-code', 'pur-bill', 'ep-bill', 'otp-input'
+   ]);
+   if (skipIds.has(el.id)) return;
+   if (el.readOnly || el.disabled) return;
+   const oldVal = el.value;
+   const newVal = autoCapText(oldVal);
+   if (oldVal !== newVal) {
+     const start = el.selectionStart;
+     const end = el.selectionEnd;
+     el.value = newVal;
+     try {
+       if (start !== null && end !== null) el.setSelectionRange(start, end);
+     } catch (err) {}
+   }
+ }, true);
+
+
+ // =========================================================================
+ // 20. v1.8.7 DELIVERY CUSTOMER NAME EDIT & LIGHT BOOKING SPELLING HELPER
+ // =========================================================================
+ function saveDeliveryCustomerName() {
+   const d = readFinalBillInputs();
+   if (!d) return;
+   const newName = (document.getElementById('fb-cust-name')?.value || '').trim();
+   if (!newName) {
+     toast('कृपया ग्राहक का नाम लिखें।', 'error');
+     return;
+   }
+   const cust = DB.customers.find(c => c.id === d.job.customerId);
+   if (cust) {
+     cust.name = newName;
+   } else {
+     DB.customers.push({ id: d.job.customerId, name: newName, mobile: '', address: '', createdAt: todayISO() });
+   }
+   saveDB();
+   toast('Customer name updated for delivery & records!');
+   refreshFinalBillPreview();
+   renderApp();
+ }
+
+ function editOtpCustomerName(jobId, custId) {
+   const job = DB.jobs.find(j => j.id === jobId);
+   if (!job) return;
+   const cust = DB.customers.find(c => c.id === (custId || job.customerId));
+   const curr = cust ? cust.name : '';
+   const nextName = prompt('ग्राहक का सही नाम लिखें (सिर्फ़ नाम बदलेगा):', curr);
+   if (nextName === null) return;
+   const trimmed = nextName.trim();
+   if (!trimmed) {
+     toast('नाम खाली नहीं हो सकता।', 'error');
+     return;
+   }
+   if (cust) cust.name = trimmed;
+   saveDB();
+   const lbl = document.getElementById('otp-cust-name-lbl');
+   if (lbl) lbl.textContent = trimmed;
+   toast('Customer name updated!');
+   renderApp();
+ }
+
+ const COMMON_REPAIR_WORDS = [
+   'Shutter', 'Autofocus', 'Aperture', 'Fungus', 'Motherboard', 'Viewfinder',
+   'Sensor', 'Mount', 'Ribbon', 'Flex', 'Battery', 'Charger', 'Card Slot',
+   'Zoom Ring', 'Focus Ring', 'LCD', 'Flash', 'Gimbal', 'Stabilizer'
+ ];
+
+ function renderBookingLightHelper() {
+   const wrap = document.getElementById('bk-cust-fields-wrap');
+   if (!wrap || document.getElementById('bk-light-helper')) return;
+   const div = document.createElement('div');
+   div.id = 'bk-light-helper';
+   div.className = 'sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 flex flex-wrap items-center gap-1.5';
+   div.innerHTML = `<span class="font-bold text-brand-900">💡 Spelling Helper (Optional):</span>` +
+     COMMON_REPAIR_WORDS.slice(0, 8).map(w =>
+       `<button type="button" onclick="insertHelperWord('${w}')" class="px-2 py-0.5 rounded bg-white border border-slate-200 hover:bg-brand-50 text-slate-700 font-medium">${w}</button>`
+     ).join('') +
+     `<span class="text-slate-400 ml-auto">Auto-replace नहीं होगा</span>`;
+   wrap.appendChild(div);
+ }
+
+ function insertHelperWord(word) {
+   const comp = document.getElementById('bk-complaint');
+   if (!comp) return;
+   const cur = comp.value.trim();
+   comp.value = cur ? `${cur}, ${word}` : word;
+   saveBookingDraft();
+ }
+
+ const _origAttachViewListeners = attachViewListeners;
+ attachViewListeners = function() {
+   _origAttachViewListeners();
+   if (state.view === 'new-job') renderBookingLightHelper();
+ };
+
+
+ // =========================================================================
+ // 21. v1.8.7 READY NAME EDIT TOGGLE & DAY BOOK PRINT / PDF / ADMIN WA
+ // =========================================================================
+ function toggleReadyNameEdit(forceHide = false) {
+   const box = document.getElementById('ready-name-edit-box');
+   if (!box) return;
+   if (forceHide) {
+     box.classList.add('hidden');
+     return;
+   }
+   box.classList.toggle('hidden');
+   if (!box.classList.contains('hidden')) {
+     const inp = document.getElementById('ready-cust-name-input');
+     if (inp) { inp.focus(); inp.select(); }
+   }
+ }
+
+ function saveReadyCustomerName(jobId) {
+   const job = DB.jobs.find(j => j.id === jobId);
+   if (!job) return;
+   const newName = (document.getElementById('ready-cust-name-input')?.value || '').trim();
+   if (!newName) {
+     toast('कृपया ग्राहक का सही नाम लिखें।', 'error');
+     return;
+   }
+   const cust = DB.customers.find(c => c.id === job.customerId);
+   if (cust) cust.name = newName;
+   saveDB();
+   toast('Customer name updated!');
+   renderApp();
+ }
+
+ function getDayBookData(dateStr) {
+   const t = dateStr || todayISO();
+   const advJobs = (DB.jobs || []).filter(j => j.bookingDate === t && Number(j.advanceAmount || 0) > 0);
+   const expList = (DB.expenses || []).filter(e => e.date === t);
+   const unrepDel = Object.entries(DB.deliveries || {})
+     .map(([jobId, d]) => ({ jobId, ...(d || {}) }))
+     .filter(d => d.type === STATUS.DELIVERED_UNREPAIRED && (d.deliveredAt || '').slice(0, 10) === t);
+   const sumAdv = advJobs.reduce((s, j) => s + Number(j.advanceAmount || 0), 0);
+   const sumHandling = unrepDel.reduce((s, d) => s + Number(d.handlingChargeDeducted || 0), 0);
+   const sumRefund = unrepDel.reduce((s, d) => s + Number(d.refundAmount || 0), 0);
+   const sumExp = expList.reduce((s, e) => s + Number(e.amount || 0), 0);
+   const totalIn = sumAdv + sumHandling;
+   const net = totalIn - sumRefund - sumExp;
+   return { date: t, advJobs, unrepDel, expList, sumAdv, sumHandling, totalIn, sumRefund, sumExp, net };
+ }
+
+ function buildDayBookPDFDoc(dateStr) {
+   if (!window.jspdf || !window.jspdf.jsPDF) return null;
+   const { jsPDF } = window.jspdf;
+   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+   const s = DB.settings;
+   const d = getDayBookData(dateStr);
+   const pw = doc.internal.pageSize.getWidth();
+
+   doc.setFillColor(15, 41, 66);
+   doc.rect(0, 0, pw, 86, 'F');
+   doc.setTextColor(255, 255, 255);
+   doc.setFont('helvetica', 'bold');
+   doc.setFontSize(18);
+   doc.text(s.businessName || 'OM CAM CARE', 40, 36);
+   doc.setFont('helvetica', 'normal');
+   doc.setFontSize(10);
+   doc.text('Daily Day Book Report (Income & Expenses)', 40, 56);
+   doc.text('Date: ' + formatDate(d.date), pw - 40, 36, { align: 'right' });
+   doc.text('Generated: ' + formatDateTime(new Date().toISOString()), pw - 40, 56, { align: 'right' });
+
+   let y = 114;
+   doc.setFillColor(240, 253, 244);
+   doc.roundedRect(40, y, pw - 80, 62, 6, 6, 'F');
+   doc.setTextColor(15, 41, 66);
+   doc.setFont('helvetica', 'bold');
+   doc.setFontSize(11);
+   doc.text('Advance In: Rs. ' + d.sumAdv.toLocaleString('en-IN'), 56, y + 24);
+   doc.text('Expenses: Rs. ' + d.sumExp.toLocaleString('en-IN'), 230, y + 24);
+   doc.text('Net Balance: Rs. ' + d.net.toLocaleString('en-IN'), 400, y + 24);
+   doc.setFont('helvetica', 'normal');
+   doc.setFontSize(9.5);
+   doc.text('Handling Charges: Rs. ' + d.sumHandling.toLocaleString('en-IN') + '  |  Refunds: Rs. ' + d.sumRefund.toLocaleString('en-IN'), 56, y + 46);
+
+   y += 90;
+   doc.setFont('helvetica', 'bold');
+   doc.setFontSize(11);
+   doc.text('TODAY EXPENSES (' + d.expList.length + ')', 40, y);
+   y += 14;
+   doc.setFont('helvetica', 'normal');
+   doc.setFontSize(9.5);
+   if (d.expList.length === 0) {
+     doc.text('No expenses recorded today.', 40, y + 4);
+     y += 20;
+   } else {
+     d.expList.forEach((e, idx) => {
+       if (y > 760) { doc.addPage(); y = 50; }
+       doc.text((idx + 1) + '. ' + (e.category || 'Expense') + (e.note ? ' - ' + e.note : '') + ' (' + (e.time || '') + ')', 45, y + 4);
+       doc.text('Rs. ' + Number(e.amount || 0).toLocaleString('en-IN'), pw - 45, y + 4, { align: 'right' });
+       y += 16;
+     });
+   }
+
+   y += 18;
+   doc.setFont('helvetica', 'bold');
+   doc.setFontSize(11);
+   doc.text('TODAY ADVANCES / INCOME (' + d.advJobs.length + ')', 40, y);
+   y += 14;
+   doc.setFont('helvetica', 'normal');
+   doc.setFontSize(9.5);
+   if (d.advJobs.length === 0) {
+     doc.text('No advances recorded today.', 40, y + 4);
+   } else {
+     d.advJobs.forEach((j, idx) => {
+       if (y > 760) { doc.addPage(); y = 50; }
+       const c = getCustomer(j.customerId);
+       doc.text((idx + 1) + '. ' + j.id + ' - ' + c.name + ' (' + (j.advanceMode || 'Cash') + ')', 45, y + 4);
+       doc.text('Rs. ' + Number(j.advanceAmount || 0).toLocaleString('en-IN'), pw - 45, y + 4, { align: 'right' });
+       y += 16;
+     });
+   }
+   return doc;
+ }
+
+ function downloadDayBookPDF() {
+   const d = getDayBookData();
+   const doc = buildDayBookPDFDoc(d.date);
+   if (!doc) {
+     toast('PDF library लोड नहीं हुई। पेज Refresh करें।', 'error');
+     return;
+   }
+   const fn = `OM_CAM_CARE_DayBook_${d.date}.pdf`;
+   doc.save(fn);
+   toast(`Day Book PDF downloaded: ${fn}`);
+ }
+
+ function printDayBookReport() {
+   const d = getDayBookData();
+   const w = window.open('', '_blank', 'width=800,height=650');
+   if (!w) {
+     window.print();
+     return;
+   }
+   const expRows = d.expList.map((e, i) => `<tr><td>${i + 1}</td><td>${esc(e.category)}${e.note ? ' — ' + esc(e.note) : ''}</td><td>${esc(e.time || '')}</td><td style="text-align:right">₹${Number(e.amount || 0).toLocaleString('en-IN')}</td></tr>`).join('') || '<tr><td colspan="4">कोई खर्च नहीं</td></tr>';
+   const advRows = d.advJobs.map((j, i) => {
+     const c = getCustomer(j.customerId);
+     return `<tr><td>${i + 1}</td><td>${esc(j.id)} — ${esc(c.name)}</td><td>${esc(j.advanceMode || 'Cash')}</td><td style="text-align:right">₹${Number(j.advanceAmount || 0).toLocaleString('en-IN')}</td></tr>`;
+   }).join('') || '<tr><td colspan="4">कोई एडवांस नहीं</td></tr>';
+   w.document.write(`<!DOCTYPE html><html><head><title>Day Book ${d.date}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f2942}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}th,td{border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;text-align:left}th{background:#f1f5f9}.sum{display:flex;gap:12px;margin:14px 0}.card{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:10px}</style></head><body><h2>${esc(DB.settings.businessName)} — Day Book</h2><div>Date: ${formatDate(d.date)}</div><div class="sum"><div class="card"><b>Advance In:</b> ₹${d.sumAdv.toLocaleString('en-IN')}</div><div class="card"><b>Expenses:</b> ₹${d.sumExp.toLocaleString('en-IN')}</div><div class="card"><b>Net Balance:</b> ₹${d.net.toLocaleString('en-IN')}</div></div><h3>Expenses</h3><table><thead><tr><th>#</th><th>Details</th><th>Time</th><th>Amount</th></tr></thead><tbody>${expRows}</tbody></table><h3>Advances / Income</h3><table><thead><tr><th>#</th><th>Job / Customer</th><th>Mode</th><th>Amount</th></tr></thead><tbody>${advRows}</tbody></table><script>window.onload=function(){window.print();};<\/script></body></html>`);
+   w.document.close();
+ }
+
+ async function sendDayBookToAdminWA() {
+   const d = getDayBookData();
+   const s = DB.settings;
+   const adminPhone = (s.whatsapp || s.phone || '').trim();
+   const msg = [
+     `📊 *${s.businessName} — Daily Day Book Report*`,
+     `📅 Date: *${formatDate(d.date)}*`,
+     `━━━━━━━━━━━━━━━━━━━━`,
+     `• Advance In (इनकम): *${formatINR(d.sumAdv)}* (${d.advJobs.length} बुकिंग)`,
+     `• Expenses (खर्च): *${formatINR(d.sumExp)}* (${d.expList.length} एंट्री)`,
+     ...(d.sumHandling > 0 ? [`• Handling Charges: ${formatINR(d.sumHandling)}`] : []),
+     ...(d.sumRefund > 0 ? [`• Refunds: ${formatINR(d.sumRefund)}`] : []),
+     `• *Net Balance: ${formatINR(d.net)}*`,
+     `━━━━━━━━━━━━━━━━━━━━`,
+     ...(d.expList.length ? [`*खर्च विवरण:*`, ...d.expList.map(e => `- ${e.category}${e.note ? ' (' + e.note + ')' : ''}: ${formatINR(e.amount)}`)] : [])
+   ].join('\n');
+
+   const doc = buildDayBookPDFDoc(d.date);
+   if (doc) {
+     const fn = `OM_CAM_CARE_DayBook_${d.date}.pdf`;
+     try {
+       const pdfBytes = doc.output('arraybuffer');
+       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+       const file = new File([blob], fn, { type: 'application/pdf' });
+       if (navigator.canShare && navigator.canShare({ files: [file] })) {
+         await navigator.share({ title: 'Day Book Report', text: msg, files: [file] });
+         return;
+       }
+     } catch (err) {
+       if (err && err.name === 'AbortError') return;
+     }
+     doc.save(fn);
+     toast('Day Book PDF downloaded — WhatsApp खुल रहा है, PDF अटैच कर दें।', 'info');
+   }
+   window.location.href = waLink(adminPhone, msg);
+ }
+
+
+ // =========================================================================
+ // 22. v1.8.7 INVENTORY: BUYERS, DIRECT SALE (CASH/GST) & CA GST REPORT
+ // =========================================================================
+ function getBuyerLedger(buyerId) {
+   const billed = (DB.sales || []).filter(s => s.buyerId === buyerId).reduce((sum, s) => sum + Number(s.grandTotal || 0), 0);
+   const paidAtSale = (DB.sales || []).filter(s => s.buyerId === buyerId).reduce((sum, s) => sum + Number(s.paid || 0), 0);
+   const paidLater = (DB.buyerPayments || []).filter(p => p.buyerId === buyerId).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+   const paid = paidAtSale + paidLater;
+   return { billed, paid, due: Math.max(0, billed - paid) };
+ }
+
+ function generateSaleBillNo() {
+   const yr = new Date().getFullYear();
+   const prefix = `INV-${yr}-`;
+   let maxN = 0;
+   (DB.sales || []).forEach(s => {
+     if (s.billNo && s.billNo.startsWith(prefix)) {
+       const n = parseInt(s.billNo.slice(prefix.length), 10);
+       if (!isNaN(n) && n > maxN) maxN = n;
+     }
+   });
+   return prefix + String(maxN + 1).padStart(4, '0');
+ }
+
+ function renderInvBuyersTab() {
+   const buyers = DB.buyers || [];
+   const totalBuyerDue = buyers.reduce((sum, b) => sum + getBuyerLedger(b.id).due, 0);
+   return `
+   <div class="space-y-4">
+     <form onsubmit="saveBuyer(event)" class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+       <div class="flex flex-wrap items-center justify-between gap-2">
+         <h2 class="text-sm font-bold text-brand-900">Add Buyer / नया खरीदार (पार्टी) जोड़ें</h2>
+         <span class="text-xs font-bold px-2.5 py-1 rounded-full ${totalBuyerDue > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">Total Buyer Due: ${formatINR(totalBuyerDue)}</span>
+       </div>
+       <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+         <input id="buy-name" type="text" required placeholder="Buyer / Party Name *" class="border border-slate-300 rounded-lg px-3 py-2" />
+         <input id="buy-mobile" type="tel" placeholder="Mobile / WhatsApp" class="border border-slate-300 rounded-lg px-3 py-2" />
+         <input id="buy-address" type="text" placeholder="City / Address" class="border border-slate-300 rounded-lg px-3 py-2" />
+         <input id="buy-gstin" type="text" placeholder="GSTIN (Optional)" class="border border-slate-300 rounded-lg px-3 py-2 uppercase" />
+         <button type="submit" class="py-2 px-4 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-bold">+ Save Buyer</button>
+       </div>
+     </form>
+     ${buyers.length === 0 ? `<div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">अभी कोई बायर/पार्टी नहीं जुड़ी है। ऊपर से जोड़ें या सीधा <strong>Direct Sale / कैश बिल</strong> से बिना पार्टी जोड़े भी बिल बना सकते हैं।</div>` : `
+     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+       ${buyers.map(b => {
+         const l = getBuyerLedger(b.id);
+         return `
+         <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2 text-xs">
+           <div class="flex items-start justify-between gap-2">
+             <div>
+               <div class="font-bold text-sm text-brand-900">${esc(b.name)}</div>
+               <div class="text-slate-500">${esc(b.mobile || '—')}${b.address ? ' · ' + esc(b.address) : ''}</div>
+               ${b.gstin ? `<div class="text-[10px] font-mono text-indigo-700 mt-0.5">GSTIN: ${esc(b.gstin)}</div>` : ''}
+             </div>
+             <div class="text-right">
+               <div class="text-[10px] text-slate-500">उधारी / बाकी (Due)</div>
+               <div class="text-base font-bold ${l.due > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatINR(l.due)}</div>
+             </div>
+           </div>
+           <div class="flex gap-4 text-[11px] text-slate-600 border-t border-slate-100 pt-2">
+             <span>Total Sale: <strong>${formatINR(l.billed)}</strong></span>
+             <span>Received: <strong class="text-emerald-700">${formatINR(l.paid)}</strong></span>
+           </div>
+           <div class="flex gap-2">
+             ${l.due > 0 ? `<button onclick="recordBuyerPayment('${esc(b.id)}', ${l.due})" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Receive Due / वसूली करें</button>` : ''}
+             ${isAdmin() ? `<button onclick="deleteBuyer('${esc(b.id)}')" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold border border-rose-200">Delete</button>` : ''}
+           </div>
+         </div>`;
+       }).join('')}
+     </div>`}
+   </div>`;
+ }
+
+ function saveBuyer(e) {
+   e.preventDefault();
+   DB.buyers.unshift({
+     id: 'BUY-' + Date.now(),
+     name: document.getElementById('buy-name').value.trim(),
+     mobile: document.getElementById('buy-mobile').value.trim(),
+     address: document.getElementById('buy-address').value.trim(),
+     gstin: (document.getElementById('buy-gstin').value || '').trim().toUpperCase(),
+     createdAt: todayISO()
+   });
+   saveDB();
+   toast('Buyer added!');
+   renderApp();
+ }
+
+ function recordBuyerPayment(buyerId, maxDue) {
+   const amtStr = prompt(`कितना पेमेंट प्राप्त हुआ? (Max Due: ${formatINR(maxDue)})`, String(maxDue));
+   if (!amtStr) return;
+   const amount = Number(amtStr);
+   if (isNaN(amount) || amount <= 0) { toast('Invalid amount.', 'error'); return; }
+   const mode = prompt('Payment Mode? (Cash / UPI / Bank Transfer / Card)', 'UPI') || 'Cash';
+   DB.buyerPayments.unshift({ id: 'BP-' + Date.now(), buyerId, amount, mode, date: todayISO(), createdAt: new Date().toISOString() });
+   saveDB();
+   toast(`Payment received: ${formatINR(amount)} (${mode})`);
+   renderApp();
+ }
+
+ function deleteBuyer(buyerId) {
+   if (!isAdmin()) return;
+   if (!confirm('Delete this buyer from list?')) return;
+   DB.buyers = (DB.buyers || []).filter(b => b.id !== buyerId);
+   saveDB();
+   toast('Buyer deleted.');
+   renderApp();
+ }
+
+ function renderInvDirectSaleTab() {
+   if (!Array.isArray(state.saleRows) || !state.saleRows.length) state.saleRows = [{ partId: '', qty: 1, rate: 0 }];
+   const parts = DB.parts || [];
+   const buyers = DB.buyers || [];
+   const billNo = generateSaleBillNo();
+   return `
+   <div class="space-y-4">
+     <form onsubmit="saveDirectSale(event)" class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm text-xs">
+       <div class="flex flex-wrap items-center justify-between gap-2">
+         <div>
+           <h2 class="text-sm font-bold text-brand-900">Direct Sale / कैश व GST बिल (बिना रिपेयर)</h2>
+           <p class="text-[11px] text-slate-500">बैटरी, कवर, हुड आदि सीधे बेचें। पार्टी जोड़ना ज़रूरी नहीं — Cash/Walk-in बिल भी तुरंत बनेगा।</p>
+         </div>
+         <span class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 font-bold border border-brand-200">Bill No: ${billNo}</span>
+       </div>
+
+       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+         <div>
+           <label class="block font-semibold text-slate-600 mb-1">Select Buyer / पार्टी (Optional)</label>
+           <select id="sale-buyer" onchange="onSaleBuyerChange(this.value)" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2">
+             <option value="">-- Direct Cash / Walk-in Customer --</option>
+             ${buyers.map(b => `<option value="${esc(b.id)}">${esc(b.name)}${b.mobile ? ' (' + esc(b.mobile) + ')' : ''}</option>`).join('')}
+           </select>
+         </div>
+         <div>
+           <label class="block font-semibold text-slate-600 mb-1">Customer Name (Optional)</label>
+           <input id="sale-buyer-name" type="text" placeholder="Walk-in Customer / नाम लिखें" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2" />
+         </div>
+         <div>
+           <label class="block font-semibold text-slate-600 mb-1">Mobile (Optional / WhatsApp के लिए)</label>
+           <input id="sale-buyer-mobile" type="tel" placeholder="10-digit mobile" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2" />
+         </div>
+       </div>
+
+       <div class="space-y-2">
+         <div class="flex items-center justify-between">
+           <label class="font-bold text-brand-900">Items from Stock / स्टॉक से सामान चुनें</label>
+           <button type="button" onclick="addSaleRow()" class="px-3 py-1 rounded-lg bg-brand-900 text-white text-[11px] font-bold">+ Add Item</button>
+         </div>
+         <div id="sale-rows-wrap" class="space-y-2">
+           ${state.saleRows.map((r, i) => `
+             <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2">
+               <select onchange="updateSaleRow(${i}, 'partId', this.value)" class="flex-1 min-w-[160px] border border-slate-300 bg-white rounded-lg px-2.5 py-1.5">
+                 <option value="">-- Select Item from Stock --</option>
+                 ${parts.map(p => `<option value="${esc(p.id)}" ${r.partId === p.id ? 'selected' : ''}>${esc(p.name)} (Qty: ${p.qty || 0}) — ₹${p.sellingPrice || 0}</option>`).join('')}
+               </select>
+               <input type="number" min="1" value="${esc(r.qty || 1)}" onchange="updateSaleRow(${i}, 'qty', this.value)" class="w-20 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-center font-semibold" placeholder="Qty" />
+               <input type="number" min="0" value="${esc(r.rate || 0)}" onchange="updateSaleRow(${i}, 'rate', this.value)" class="w-24 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-right font-semibold" placeholder="Rate ₹" />
+               ${state.saleRows.length > 1 ? `<button type="button" onclick="removeSaleRow(${i})" class="px-2 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-bold">✕</button>` : ''}
+             </div>
+           `).join('')}
+         </div>
+       </div>
+
+       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+         <div>
+           <label class="block font-semibold text-slate-600 mb-1">GST % (Optional)</label>
+           <select id="sale-gst" onchange="updateSalePreview()" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 font-semibold">
+             <option value="0">No GST (0%)</option>
+             <option value="5">GST 5%</option>
+             <option value="12">GST 12%</option>
+             <option value="18">GST 18%</option>
+             <option value="28">GST 28%</option>
+           </select>
+         </div>
+         <div>
+           <label class="block font-semibold text-slate-600 mb-1">Paid Now (₹)</label>
+           <input id="sale-paid" type="number" min="0" value="" placeholder="Auto = Full" oninput="updateSalePreview()" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 font-bold" />
+         </div>
+         <div>
+           <label class="block font-semibold text-slate-600 mb-1">Payment Mode</label>
+           <select id="sale-mode" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2">
+             <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option><option>Credit / Udhar</option>
+           </select>
+         </div>
+         <div>
+           <label class="block font-semibold text-slate-600 mb-1">Bill Date</label>
+           <input id="sale-date" type="date" value="${todayISO()}" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2" />
+         </div>
+       </div>
+
+       <div id="sale-total-preview" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 font-bold text-emerald-950 flex flex-wrap justify-between gap-2">
+         <span>Base: ₹0 + GST (0%): ₹0 = Grand Total: ₹0</span>
+         <span>Due: ₹0</span>
+       </div>
+
+       <div class="flex flex-wrap justify-end gap-2">
+         <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-bold">Save Sale &amp; Generate Bill</button>
+       </div>
+     </form>
+
+     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm overflow-x-auto">
+       <h3 class="text-xs font-bold uppercase text-brand-900 mb-2">Recent Direct Sales (हाल के कैश / GST बिल)</h3>
+       ${(DB.sales || []).length === 0 ? `<div class="text-xs text-slate-500 py-3">अभी कोई डायरेक्ट सेल बिल नहीं बना है।</div>` : `
+       <table class="w-full text-xs text-left">
+         <thead><tr class="border-b text-slate-500"><th class="py-2 pr-3">Bill No</th><th class="py-2 pr-3">Date</th><th class="py-2 pr-3">Buyer / Customer</th><th class="py-2 pr-3">Items</th><th class="py-2 pr-3">GST</th><th class="py-2 pr-3">Total</th><th class="py-2 pr-3">Paid</th><th class="py-2 pr-3">Due</th><th class="py-2">Action</th></tr></thead>
+         <tbody>
+           ${(DB.sales || []).slice(0, 50).map(s => `
+             <tr class="border-b border-slate-100">
+               <td class="py-2 pr-3 font-bold text-brand-900">${esc(s.billNo)}</td>
+               <td class="py-2 pr-3">${formatDate(s.date)}</td>
+               <td class="py-2 pr-3">${esc(s.buyerName || 'Walk-in Cash')}</td>
+               <td class="py-2 pr-3">${(s.items || []).map(i => `${i.qty}x ${esc(i.name)}`).join(', ')}</td>
+               <td class="py-2 pr-3">${s.gstPercent || 0}%</td>
+               <td class="py-2 pr-3 font-bold">${formatINR(s.grandTotal)}</td>
+               <td class="py-2 pr-3 text-emerald-700">${formatINR(s.paid)}</td>
+               <td class="py-2 pr-3 ${s.due > 0 ? 'text-rose-600 font-bold' : ''}">${formatINR(s.due)}</td>
+               <td class="py-2 whitespace-nowrap"><button type="button" onclick="downloadDirectSalePDF('${esc(s.id)}')" class="px-2.5 py-1 rounded bg-indigo-700 text-white text-[10px] font-bold mr-1">PDF</button><button type="button" onclick="shareSaleWA('${esc(s.id)}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white text-[10px] font-bold">WA</button></td>
+             </tr>`).join('')}
+         </tbody>
+       </table>`}
+     </div>
+   </div>`;
+ }
+
+ function onSaleBuyerChange(buyerId) {
+   const b = (DB.buyers || []).find(x => x.id === buyerId);
+   if (b) {
+     const nm = document.getElementById('sale-buyer-name');
+     const mb = document.getElementById('sale-buyer-mobile');
+     if (nm) nm.value = b.name || '';
+     if (mb) mb.value = b.mobile || '';
+   }
+ }
+ function addSaleRow() {
+   if (!Array.isArray(state.saleRows)) state.saleRows = [];
+   state.saleRows.push({ partId: '', qty: 1, rate: 0 });
+   renderApp();
+ }
+ function removeSaleRow(idx) {
+   state.saleRows.splice(idx, 1);
+   if (!state.saleRows.length) state.saleRows = [{ partId: '', qty: 1, rate: 0 }];
+   renderApp();
+ }
+ function updateSaleRow(idx, field, val) {
+   const r = state.saleRows[idx];
+   if (!r) return;
+   if (field === 'partId') {
+     r.partId = val;
+     const p = (DB.parts || []).find(x => x.id === val);
+     if (p) r.rate = Number(p.sellingPrice || 0);
+     renderApp();
+     return;
+   }
+   r[field] = Number(val || 0);
+   updateSalePreview();
+ }
+ function updateSalePreview() {
+   const base = (state.saleRows || []).reduce((s, r) => s + (Math.max(0, Number(r.qty || 0)) * Math.max(0, Number(r.rate || 0))), 0);
+   const pct = Number(document.getElementById('sale-gst')?.value || 0);
+   const gst = Math.round((base * pct) / 100);
+   const grand = base + gst;
+   const paidRaw = document.getElementById('sale-paid')?.value;
+   const paid = (paidRaw !== '' && paidRaw != null) ? Math.max(0, Math.min(grand, Number(paidRaw))) : grand;
+   const due = Math.max(0, grand - paid);
+   const el = document.getElementById('sale-total-preview');
+   if (el) el.innerHTML = `<span>Base: ${formatINR(base)} + GST (${pct}%): ${formatINR(gst)} = Grand Total: ${formatINR(grand)}</span><span>Paid: ${formatINR(paid)} | Due: ${formatINR(due)}</span>`;
+ }
+
+ function saveDirectSale(e) {
+   e.preventDefault();
+   const items = [];
+   for (const r of (state.saleRows || [])) {
+     if (!r.partId) continue;
+     const part = (DB.parts || []).find(p => p.id === r.partId);
+     if (!part) continue;
+     const qty = Math.max(1, Math.floor(Number(r.qty || 1)));
+     if (qty > Number(part.qty || 0)) {
+       toast(`"${part.name}" का स्टॉक कम है! उपलब्ध: ${part.qty || 0}`, 'error');
+       return;
+     }
+     const rate = Math.max(0, Number(r.rate || 0));
+     items.push({ partId: part.id, name: part.name, qty, rate, amount: qty * rate });
+   }
+   if (!items.length) { toast('कृपया स्टॉक से कम से कम 1 आइटम चुनें।', 'error'); return; }
+   const baseTotal = items.reduce((s, i) => s + i.amount, 0);
+   const gstPercent = Number(document.getElementById('sale-gst')?.value || 0);
+   const gstAmount = Math.round((baseTotal * gstPercent) / 100);
+   const grandTotal = baseTotal + gstAmount;
+   const paidRaw = document.getElementById('sale-paid')?.value;
+   const mode = document.getElementById('sale-mode')?.value || 'Cash';
+   let paid = (paidRaw !== '' && paidRaw != null) ? Math.max(0, Math.min(grandTotal, Number(paidRaw))) : (mode === 'Credit / Udhar' ? 0 : grandTotal);
+   const due = Math.max(0, grandTotal - paid);
+
+   const buyerId = document.getElementById('sale-buyer')?.value || '';
+   const buyerName = (document.getElementById('sale-buyer-name')?.value || '').trim() || 'Walk-in Cash Customer';
+   const buyerMobile = (document.getElementById('sale-buyer-mobile')?.value || '').trim();
+   if (due > 0 && !buyerId) {
+     toast('उधारी (Due) बिल के लिए कृपया Buyer / पार्टी चुनें।', 'error');
+     return;
+   }
+
+   items.forEach(it => {
+     const part = (DB.parts || []).find(p => p.id === it.partId);
+     if (part) {
+       part.qty = Math.max(0, Number(part.qty || 0) - it.qty);
+       part.updatedAt = new Date().toISOString();
+       DB.stockLogs.unshift({ id: 'SL-' + Date.now(), partId: part.id, jobId: 'SALE', delta: -it.qty, reason: `Direct Sale`, date: todayISO() });
+     }
+   });
+
+   const saleObj = {
+     id: 'SALE-' + Date.now(),
+     billNo: generateSaleBillNo(),
+     buyerId,
+     buyerName,
+     buyerMobile,
+     items,
+     baseTotal,
+     gstPercent,
+     gstAmount,
+     grandTotal,
+     paid,
+     due,
+     paymentMode: mode,
+     date: document.getElementById('sale-date')?.value || todayISO(),
+     time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+     addedBy: currentStaffLabel()
+   };
+   DB.sales.unshift(saleObj);
+   state.saleRows = [{ partId: '', qty: 1, rate: 0 }];
+   saveDB();
+   toast(`Sale saved! Bill: ${saleObj.billNo} (${formatINR(grandTotal)})`);
+   downloadDirectSalePDF(saleObj.id);
+   renderApp();
+ }
+
+ function downloadDirectSalePDF(saleId) {
+   const sObj = (DB.sales || []).find(x => x.id === saleId);
+   if (!sObj || !window.jspdf || !window.jspdf.jsPDF) { toast('PDF library उपलब्ध नहीं है।', 'error'); return; }
+   const { jsPDF } = window.jspdf;
+   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+   const shop = DB.settings;
+   const pw = doc.internal.pageSize.getWidth();
+   doc.setFillColor(15, 41, 66);
+   doc.rect(0, 0, pw, 86, 'F');
+   doc.setTextColor(255, 255, 255);
+   doc.setFont('helvetica', 'bold'); doc.setFontSize(18);
+   doc.text(shop.businessName || 'OM CAM CARE', 40, 36);
+   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+   doc.text(shop.address || '', 40, 54);
+   doc.text('Phone: ' + (shop.phone || ''), 40, 68);
+   doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+   doc.text(sObj.gstPercent > 0 ? 'TAX INVOICE (GST)' : 'CASH MEMO / BILL', pw - 40, 36, { align: 'right' });
+   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+   doc.text('Bill No: ' + sObj.billNo, pw - 40, 54, { align: 'right' });
+   doc.text('Date: ' + formatDate(sObj.date), pw - 40, 68, { align: 'right' });
+
+   let y = 116;
+   doc.setTextColor(15, 41, 66); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
+   doc.text('Buyer / Customer: ' + (sObj.buyerName || 'Walk-in Cash'), 40, y);
+   if (sObj.buyerMobile) doc.text('Mobile: ' + sObj.buyerMobile, pw - 40, y, { align: 'right' });
+   y += 24;
+   doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+   doc.text('Item', 40, y); doc.text('Qty', 340, y); doc.text('Rate', 410, y); doc.text('Amount', pw - 40, y, { align: 'right' });
+   y += 6; doc.line(40, y, pw - 40, y); y += 16;
+   doc.setFont('helvetica', 'normal');
+   (sObj.items || []).forEach(it => {
+     doc.text(it.name, 40, y);
+     doc.text(String(it.qty), 340, y);
+     doc.text('Rs. ' + Number(it.rate).toLocaleString('en-IN'), 410, y);
+     doc.text('Rs. ' + Number(it.amount).toLocaleString('en-IN'), pw - 40, y, { align: 'right' });
+     y += 16;
+   });
+   y += 10; doc.line(40, y, pw - 40, y); y += 20;
+   doc.text('Subtotal:', 360, y); doc.text('Rs. ' + Number(sObj.baseTotal).toLocaleString('en-IN'), pw - 40, y, { align: 'right' }); y += 16;
+   if (sObj.gstPercent > 0) {
+     doc.text('GST (' + sObj.gstPercent + '%):', 360, y); doc.text('Rs. ' + Number(sObj.gstAmount).toLocaleString('en-IN'), pw - 40, y, { align: 'right' }); y += 16;
+   }
+   doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+   doc.text('Grand Total:', 360, y); doc.text('Rs. ' + Number(sObj.grandTotal).toLocaleString('en-IN'), pw - 40, y, { align: 'right' }); y += 18;
+   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+   doc.text('Paid (' + sObj.paymentMode + '):', 360, y); doc.text('Rs. ' + Number(sObj.paid).toLocaleString('en-IN'), pw - 40, y, { align: 'right' }); y += 15;
+   doc.text('Balance Due:', 360, y); doc.text('Rs. ' + Number(sObj.due).toLocaleString('en-IN'), pw - 40, y, { align: 'right' });
+   doc.save(`${sObj.billNo}_${(sObj.buyerName || 'Cash').replace(/\s+/g, '_')}.pdf`);
+   toast(`Bill downloaded: ${sObj.billNo}.pdf`);
+ }
+
+ function shareSaleWA(saleId) {
+   const sObj = (DB.sales || []).find(x => x.id === saleId);
+   if (!sObj) return;
+   const itemsTxt = (sObj.items || []).map(i => `• ${i.qty}x ${i.name} = ${formatINR(i.amount)}`).join('\n');
+   const msg = [
+     `🧾 *${DB.settings.businessName} — ${sObj.gstPercent > 0 ? 'GST Invoice' : 'Cash Memo'}*`,
+     `Bill No: *${sObj.billNo}* | Date: ${formatDate(sObj.date)}`,
+     `Customer: ${sObj.buyerName || 'Walk-in Cash'}`,
+     `━━━━━━━━━━━━━━━━━━━━`,
+     itemsTxt,
+     `━━━━━━━━━━━━━━━━━━━━`,
+     `Base: ${formatINR(sObj.baseTotal)}${sObj.gstPercent > 0 ? ` | GST (${sObj.gstPercent}%): ${formatINR(sObj.gstAmount)}` : ''}`,
+     `*Grand Total: ${formatINR(sObj.grandTotal)}*`,
+     `Paid: ${formatINR(sObj.paid)} (${sObj.paymentMode})${sObj.due > 0 ? ` | *Due: ${formatINR(sObj.due)}*` : ''}`,
+     `धन्यवाद!`
+   ].join('\n');
+   window.location.href = sObj.buyerMobile ? waLink(sObj.buyerMobile, msg) : `whatsapp://send?text=${encodeURIComponent(msg)}`;
+ }
+
+ function renderInvGSTReportTab() {
+   const curYM = state.gstMonth || todayISO().slice(0, 7);
+   const monthSales = (DB.sales || []).filter(s => (s.date || '').slice(0, 7) === curYM && Number(s.gstPercent || 0) > 0);
+   const monthPurchases = (DB.purchases || []).filter(p => (p.date || '').slice(0, 7) === curYM && Number(p.gstPercent || 0) > 0);
+   const monthRepairs = Object.entries(DB.repairs || {})
+     .map(([jobId, r]) => ({ jobId, ...r }))
+     .filter(r => ((r.completionDate || '').slice(0, 7) === curYM) && Number(r.gstPercent || 0) > 0);
+
+   const outSaleGst = monthSales.reduce((s, x) => s + Number(x.gstAmount || 0), 0);
+   const outRepGst = monthRepairs.reduce((s, x) => s + Number(x.gstAmount || 0), 0);
+   const totalOutputGst = outSaleGst + outRepGst;
+   const totalInputGst = monthPurchases.reduce((s, x) => s + Number(x.gstAmount || 0), 0);
+   const netGst = totalOutputGst - totalInputGst;
+
+   return `
+   <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm text-xs">
+     <div class="flex flex-wrap items-center justify-between gap-3">
+       <div>
+         <h2 class="text-sm font-bold text-brand-900">Monthly GST Return Report (CA के लिए)</h2>
+         <p class="text-[11px] text-slate-500">चयनित महीने के सभी GST Sale, Repair और Purchase बिल एक साथ देखें, प्रिंट करें या CA को WhatsApp/CSV भेजें।</p>
+       </div>
+       <input type="month" value="${curYM}" onchange="state.gstMonth=this.value; renderApp()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold" />
+     </div>
+     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+       <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+         <div class="text-indigo-800 font-bold">Output GST (Sales + Repair)</div>
+         <div class="text-lg font-bold text-indigo-950">${formatINR(totalOutputGst)}</div>
+         <div class="text-[10px] text-indigo-700">${monthSales.length} Sales · ${monthRepairs.length} Repairs</div>
+       </div>
+       <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+         <div class="text-amber-800 font-bold">Input GST (Purchases)</div>
+         <div class="text-lg font-bold text-amber-950">${formatINR(totalInputGst)}</div>
+         <div class="text-[10px] text-amber-700">${monthPurchases.length} Purchase Bills</div>
+       </div>
+       <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+         <div class="text-emerald-800 font-bold">Net GST Payable (Out − In)</div>
+         <div class="text-lg font-bold text-emerald-950">${formatINR(netGst)}</div>
+         <div class="text-[10px] text-emerald-700">Month: ${curYM}</div>
+       </div>
+     </div>
+     <div class="flex flex-wrap gap-2">
+       <button type="button" onclick="exportMonthlyGSTCSV('${curYM}')" class="px-4 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-bold">Download CSV (for CA)</button>
+       <button type="button" onclick="sendMonthlyGSTToCAWA('${curYM}', ${totalOutputGst}, ${totalInputGst}, ${netGst})" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Send GST Summary on WA (CA)</button>
+     </div>
+   </div>`;
+ }
+
+ function exportMonthlyGSTCSV(ym) {
+   const rows = [['Type', 'Bill/Job No', 'Date', 'Party Name', 'GST %', 'Base Amount', 'GST Amount', 'Grand Total']];
+   (DB.sales || []).filter(s => (s.date || '').slice(0, 7) === ym && Number(s.gstPercent || 0) > 0).forEach(s => {
+     rows.push(['Direct Sale', s.billNo, s.date, s.buyerName || 'Cash', s.gstPercent, s.baseTotal, s.gstAmount, s.grandTotal]);
+   });
+   Object.entries(DB.repairs || {}).forEach(([jobId, r]) => {
+     if ((r.completionDate || '').slice(0, 7) === ym && Number(r.gstPercent || 0) > 0) {
+       const j = DB.jobs.find(x => x.id === jobId);
+       const c = j ? getCustomer(j.customerId) : { name: '—' };
+       rows.push(['Repair Job', jobId, r.completionDate, c.name, r.gstPercent, r.baseAmount || 0, r.gstAmount || 0, r.finalAmount || 0]);
+     }
+   });
+   (DB.purchases || []).filter(p => (p.date || '').slice(0, 7) === ym && Number(p.gstPercent || 0) > 0).forEach(p => {
+     const sup = (DB.suppliers || []).find(x => x.id === p.supplierId);
+     rows.push(['Purchase', p.billNo || p.id, p.date, sup?.name || 'Supplier', p.gstPercent, p.baseTotal || 0, p.gstAmount || 0, p.total || 0]);
+   });
+   const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+   downloadBlob(csv, `OM_CAM_CARE_GST_Report_${ym}.csv`, 'text/csv');
+   toast(`GST CSV downloaded for ${ym}!`);
+ }
+
+ function sendMonthlyGSTToCAWA(ym, outG, inG, netG) {
+   const msg = [
+     `📊 *${DB.settings.businessName} — Monthly GST Summary (${ym})*`,
+     `• Output GST (Sales + Repairs): ${formatINR(outG)}`,
+     `• Input GST (Purchases): ${formatINR(inG)}`,
+     `• *Net GST Payable (Out − In): ${formatINR(netG)}*`,
+     `CSV फाइल डाउनलोड करके अटैच कर दी गई है। धन्यवाद!`
+   ].join('\n');
+   exportMonthlyGSTCSV(ym);
+   window.location.href = `whatsapp://send?text=${encodeURIComponent(msg)}`;
+ }
 
 </script>
 </body>
