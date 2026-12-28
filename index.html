@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>OM CAM CARE v1.9.0 – Job Booking, Billing, Day Book & Inventory</title>
+ <title>OM CAM CARE v1.8.8 – Job Booking, Billing, Day Book & Inventory</title>
  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -587,7 +587,6 @@
  }
 
  let DB = loadDB();
- let _lastLocalChangeAt = 0;
  function loadDB() {
  try {
  const raw = localStorage.getItem(STORAGE_KEY);
@@ -615,11 +614,10 @@
  return createSeedDB();
  }
  function saveDB(skipSync = false) {
- if (!skipSync) _lastLocalChangeAt = Date.now();
  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {
  toast('Storage limit reached (try fewer/smaller photos).', 'error');
  }
- if (!skipSync && state.loggedIn && DB.settings.sheetsSyncUrl && DB.settings.sheetsAutoSync && navigator.onLine) {
+ if (!skipSync && DB.settings.sheetsSyncUrl && DB.settings.sheetsAutoSync) {
  scheduleAutoPush();
  }
  updateSyncPill();
@@ -2609,7 +2607,7 @@
  <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
  <i data-lucide="cloud" class="w-4 h-4"></i> Google Sheets Live Sync (Mobile ↔ Laptop)
  </h2>
- <p class="text-[11px] text-slate-500 mt-0.5">Auto-sync customers, jobs & updates across signed-in devices. Photos stay on this device and are not uploaded to the Sheet.</p>
+ <p class="text-[11px] text-slate-500 mt-0.5">Auto-sync all customers, jobs & updates with your own Google Sheet.</p>
  </div>
  <span id="settings-sync-status" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${s.sheetsSyncUrl ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}">
  ${s.sheetsSyncUrl ? 'URL Connected' : 'Not Connected'}
@@ -5209,14 +5207,17 @@
  DB.settings.googleReviewUrl = (document.getElementById('set-review-url')?.value || '').trim();
  DB.settings.staffUser = document.getElementById('set-user').value.trim() || 'admin';
  DB.settings.staffPin = document.getElementById('set-pin').value.trim();
- saveDB();
+ saveDB(true);
+ if (DB.settings.sheetsSyncUrl && navigator.onLine) {
+   pushToSheets(true);
+ }
  try {
  sessionStorage.removeItem('om_cam_care_auth');
  sessionStorage.removeItem('om_cam_care_user');
  } catch (err) {}
  state.loggedIn = false;
  stopAutoPoll();
- toast('Settings saved. Please sign in with your new PIN.');
+ toast('Settings saved & synced! Please sign in with your new PIN.');
  renderApp();
  });
  }
@@ -5316,8 +5317,7 @@
  } catch (err) {}
  document.getElementById('login-error').classList.add('hidden');
  renderApp();
- if (DB.settings.sheetsSyncUrl && navigator.onLine) {
- // Pull cloud data on every authorized login; staff edits are also pushed by saveDB().
+ if (matched.role === 'Admin' && DB.settings.sheetsSyncUrl && navigator.onLine) {
  pullFromSheets(true);
  startAutoPoll();
  }
@@ -5331,7 +5331,6 @@
  function doLogout() {
  state.loggedIn = false;
  state.currentUser = null;
- stopAutoPoll();
  try {
  sessionStorage.removeItem('om_cam_care_auth');
  sessionStorage.removeItem('om_cam_care_user');
@@ -5349,168 +5348,139 @@
  // =========================================================================
  // 12. GOOGLE SHEETS LIVE SYNC ENGINE (Apps Script Web App)
  // =========================================================================
- const APPS_SCRIPT_CODE = `// OM CAM CARE v1.9.0 - Google Sheets Live Sync Backend
-// Google Sheet > Extensions > Apps Script. Deploy as Web App: Execute as Me, Who has access: Anyone.
-// NOTE: This endpoint is accessible to anyone who has its URL. Keep the URL private.
+ const APPS_SCRIPT_CODE = `// OM CAM CARE - Google Sheets Live Sync Backend (Apps Script)
+// Paste in Google Sheet -> Extensions -> Apps Script -> Deploy as Web App (Execute as: Me, Access: Anyone)
 
 function doGet(e) {
-  try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('_DB_JSON');
-    if (!sheet || sheet.getLastRow() < 1) {
-      return jsonResponse({ ok: true, empty: true, db: null });
-    }
-
-    var lastRow = sheet.getLastRow();
-    var rows = sheet.getRange(1, 1, lastRow, 2).getValues();
-    var parts = [];
-    rows.forEach(function(row) {
-      var seq = Number(row[0]);
-      if (seq >= 1 && row[1] !== '' && row[1] !== null && row[1] !== undefined) {
-        parts.push({ seq: seq, text: String(row[1]) });
-      }
-    });
-    parts.sort(function(a, b) { return a.seq - b.seq; });
-
-    // Backward compatibility with the earlier column-A-only storage format.
-    var raw = parts.length
-      ? parts.map(function(p) { return p.text; }).join('')
-      : rows.map(function(r) { return r[0] == null ? '' : String(r[0]); }).join('');
-
-    if (!raw) return jsonResponse({ ok: true, empty: true, db: null });
-
-    // Send small pieces: a single large JSON response was being cut off by
-    // the web-app response path, producing "Unterminated string at position 45000".
-    var partSize = 10000;
-    var partCount = Math.ceil(raw.length / partSize);
-    var requested = e && e.parameter ? e.parameter.part : null;
-
-    if (requested === 'meta') {
-      return jsonResponse({
-        ok: true, chunked: true, chunks: partCount,
-        totalChars: raw.length,
-        updatedAt: sheet.getRange('D1').getDisplayValue()
-      });
-    }
-
-    if (requested !== null && requested !== undefined && requested !== '') {
-      var partIndex = Number(requested);
-      if (!Number.isInteger(partIndex) || partIndex < 0 || partIndex >= partCount) {
-        return jsonResponse({ ok: false, error: 'Invalid data chunk requested.' });
-      }
-      return jsonResponse({
-        ok: true, chunked: true, part: partIndex,
-        chunk: raw.substring(partIndex * partSize, (partIndex + 1) * partSize)
-      });
-    }
-
-    // Legacy clients can still request the complete response.
-    var db = JSON.parse(raw);
-    return jsonResponse({
-      ok: true, empty: false, db: db,
-      updatedAt: sheet.getRange('D1').getDisplayValue()
-    });
-  } catch (err) {
-    return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) });
-  }
+ try {
+ var ss = SpreadsheetApp.getActiveSpreadsheet();
+ var sheet = ss.getSheetByName('_DB_JSON');
+ if (!sheet) {
+ return jsonResponse({ ok: true, empty: true, db: null });
+ }
+ var raw = sheet.getRange('A1').getValue();
+ var db = raw ? JSON.parse(raw) : null;
+ return jsonResponse({ ok: true, empty: !db, db: db, updatedAt: sheet.getRange('B1').getValue() });
+ } catch (err) {
+ return jsonResponse({ ok: false, error: err.toString() });
+ }
 }
 
 function doPost(e) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    if (!e || !e.postData || !e.postData.contents) throw new Error('Request body is empty');
-    var payload = JSON.parse(e.postData.contents);
-    if (!payload.db || !Array.isArray(payload.db.jobs) || !Array.isArray(payload.db.customers)) {
-      throw new Error('Invalid database payload');
-    }
-    var db = payload.db;
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+ var lock = LockService.getScriptLock();
+ lock.waitLock(15000);
+ try {
+ var payload = JSON.parse(e.postData.contents || '{}');
+ if (!payload.db || !Array.isArray(payload.db.jobs) || !Array.isArray(payload.db.customers)) {
+ return jsonResponse({ ok: false, error: 'Invalid database payload' });
+ }
+ var db = payload.db;
+ var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    // Photos are intentionally excluded: base64 images can exceed Sheets limits.
-    var lightDb = JSON.parse(JSON.stringify(db));
-    lightDb.photos = {};
-    var jsonStr = JSON.stringify(lightDb);
-    var rawSheet = getOrCreateSheet(ss, '_DB_JSON');
-    rawSheet.clearContents();
+ // 1) Store full JSON snapshot (excluding huge base64 photos to stay within cell limit)
+ var lightDb = JSON.parse(JSON.stringify(db));
+ lightDb.photos = {};
+ var jsonStr = JSON.stringify(lightDb);
+ if (jsonStr.length > 49000) {
+ // Split across rows if database grows large
+ var rawSheet = getOrCreateSheet(ss, '_DB_JSON');
+ rawSheet.clear();
+ rawSheet.getRange('B1').setValue(new Date().toISOString());
+ var chunks = [];
+ for (var i = 0; i < jsonStr.length; i += 45000) chunks.push([jsonStr.slice(i, i + 45000)]);
+ rawSheet.getRange(1, 1, chunks.length, 1).setValues(chunks);
+ } else {
+ var rawSheet = getOrCreateSheet(ss, '_DB_JSON');
+ rawSheet.clear();
+ rawSheet.getRange('A1').setValue(jsonStr);
+ rawSheet.getRange('B1').setValue(new Date().toISOString());
+ }
 
-    // Keep each cell comfortably below Google Sheets' 50,000-character limit.
-    // Sequence numbers prevent timestamps/metadata from being mixed into JSON.
-    var chunkSize = 30000;
-    var rows = [];
-    for (var i = 0, seq = 1; i < jsonStr.length; i += chunkSize, seq++) {
-      rows.push([seq, jsonStr.substring(i, i + chunkSize)]);
-    }
-    if (rows.length) {
-      rawSheet.getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
-    }
-    rawSheet.getRange('D1').setValue(new Date().toISOString());
+ // 2) Update clean human-readable tabs
+ writeCustomersTab(ss, db.customers || []);
+ writeJobsTab(ss, db);
+ writeInspectionsTab(ss, db.inspections || {});
+ writeEstimatesTab(ss, db.estimates || {});
+ writeRepairsTab(ss, db.repairs || {});
+ writeDeliveriesTab(ss, db.deliveries || {});
 
-    writeCustomersTab(ss, db.customers || []);
-    writeJobsTab(ss, db);
-    writeInspectionsTab(ss, db.inspections || {});
-    writeEstimatesTab(ss, db.estimates || {});
-    writeRepairsTab(ss, db.repairs || {});
-    writeDeliveriesTab(ss, db.deliveries || {});
-    SpreadsheetApp.flush();
-    return jsonResponse({
-      ok: true,
-      syncedAt: new Date().toISOString(),
-      jobsCount: db.jobs.length,
-      customersCount: db.customers.length,
-      chunks: rows.length,
-      characters: jsonStr.length
-    });
-  } catch (err) {
-    return jsonResponse({ ok: false, error: String(err && err.message ? err.message : err) });
-  } finally {
-    lock.releaseLock();
-  }
+ return jsonResponse({ ok: true, syncedAt: new Date().toISOString(), jobsCount: db.jobs.length, customersCount: db.customers.length });
+ } catch (err) {
+ return jsonResponse({ ok: false, error: err.toString() });
+ } finally {
+ lock.releaseLock();
+ }
 }
 
 function getOrCreateSheet(ss, name) {
-  var sheet = ss.getSheetByName(name);
-  if (!sheet) sheet = ss.insertSheet(name);
-  return sheet;
+ var s = ss.getSheetByName(name);
+ if (!s) s = ss.insertSheet(name);
+ return s;
 }
-function writeTable(ss, name, headers, rows) {
-  var sheet = getOrCreateSheet(ss, name);
-  sheet.clearContents();
-  var values = [headers].concat(rows);
-  sheet.getRange(1, 1, values.length, headers.length).setValues(values);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-}
+
 function writeCustomersTab(ss, customers) {
-  var rows = customers.map(function(c) { return [c.id || '', c.name || '', c.mobile || '', c.address || '', c.createdAt || '']; });
-  writeTable(ss, 'Customers', ['Customer ID','Name','Mobile','Address','Created At'], rows);
+ var s = getOrCreateSheet(ss, 'Customers');
+ s.clear();
+ var rows = [['Customer ID', 'Name', 'Mobile', 'Address', 'Created At']];
+ customers.forEach(function(c) { rows.push([c.id, c.name, c.mobile, c.address, c.createdAt || '']); });
+ s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+ s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
 }
+
 function writeJobsTab(ss, db) {
-  var custMap = {};
-  (db.customers || []).forEach(function(c) { custMap[c.id] = c; });
-  var rows = (db.jobs || []).map(function(j) {
-    var c = custMap[j.customerId] || {}, est = (db.estimates || {})[j.id] || {}, rep = (db.repairs || {})[j.id] || {};
-    return [j.id || '', j.bookingDate || '', j.expectedDeliveryDate || '', j.status || '', c.name || '', c.mobile || '', j.brand || '', j.model || '', j.serialNumber || '', j.complaint || '', j.accessories || '', j.initialEstMin || 0, j.initialEstMax || 0, est.finalAgreed || '', rep.finalAmount || '', j.advanceAmount || 0, j.advanceMode || 'Cash', j.conditionNote || ''];
-  });
-  writeTable(ss, 'Jobs', ['Job ID','Booking Date','Expected Delivery','Status','Customer Name','Mobile','Brand','Model','Serial No','Complaint','Accessories','Initial Est Min','Initial Est Max','Final Agreed Est','Actual Final Amt','Advance Paid','Mode','Condition Note'], rows);
+ var s = getOrCreateSheet(ss, 'Jobs');
+ s.clear();
+ var custMap = {};
+ (db.customers || []).forEach(function(c) { custMap[c.id] = c; });
+ var rows = [['Job ID', 'Booking Date', 'Expected Delivery', 'Status', 'Customer Name', 'Mobile', 'Brand', 'Model', 'Serial No', 'Complaint', 'Accessories', 'Initial Est Min', 'Initial Est Max', 'Final Agreed Est', 'Actual Final Amt', 'Advance Paid', 'Mode', 'Condition Note']];
+ (db.jobs || []).forEach(function(j) {
+ var c = custMap[j.customerId] || {};
+ var est = (db.estimates || {})[j.id] || {};
+ var rep = (db.repairs || {})[j.id] || {};
+ rows.push([j.id, j.bookingDate, j.expectedDeliveryDate, j.status, c.name || '', c.mobile || '', j.brand, j.model, j.serialNumber, j.complaint, j.accessories || '', j.initialEstMin || 0, j.initialEstMax || 0, est.finalAgreed || '', rep.finalAmount || '', j.advanceAmount || 0, j.advanceMode || 'Cash', j.conditionNote || '']);
+ });
+ s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+ s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
 }
+
 function writeInspectionsTab(ss, obj) {
-  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.date || '', r.findings || '', r.remarks || '']; });
-  writeTable(ss, 'Inspections', ['Job ID','Date','Findings','Remarks'], rows);
+ var s = getOrCreateSheet(ss, 'Inspections');
+ s.clear();
+ var rows = [['Job ID', 'Date', 'Findings', 'Remarks']];
+ Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.date, r.findings, r.remarks || '']); });
+ s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+ s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
 }
+
 function writeEstimatesTab(ss, obj) {
-  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.initialMin || 0, r.initialMax || 0, r.finalAgreed || '', r.approvalStatus || '', r.updatedAt || '']; });
-  writeTable(ss, 'Estimates', ['Job ID','Initial Min','Initial Max','Final Agreed','Approval Status','Updated At'], rows);
+ var s = getOrCreateSheet(ss, 'Estimates');
+ s.clear();
+ var rows = [['Job ID', 'Initial Min', 'Initial Max', 'Final Agreed', 'Approval Status', 'Updated At']];
+ Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.initialMin, r.initialMax, r.finalAgreed || '', r.approvalStatus, r.updatedAt || '']); });
+ s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+ s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
 }
+
 function writeRepairsTab(ss, obj) {
-  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.completionDate || '', r.workDone || '', r.partsUsed || '', r.finalAmount || 0, r.remarks || '']; });
-  writeTable(ss, 'Repairs', ['Job ID','Completion Date','Work Done','Parts Used','Final Amount','Remarks'], rows);
+ var s = getOrCreateSheet(ss, 'Repairs');
+ s.clear();
+ var rows = [['Job ID', 'Completion Date', 'Work Done', 'Parts Used', 'Final Amount', 'Remarks']];
+ Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.completionDate, r.workDone, r.partsUsed || '', r.finalAmount || 0, r.remarks || '']); });
+ s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+ s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
 }
+
 function writeDeliveriesTab(ss, obj) {
-  var rows = Object.keys(obj).map(function(k) { var r = obj[k] || {}; return [r.jobId || k, r.type || '', r.deliveredAt || '', r.verifiedVia || '', r.reason || '']; });
-  writeTable(ss, 'Deliveries', ['Job ID','Type','Delivered At','Verified Via','Reason'], rows);
+ var s = getOrCreateSheet(ss, 'Deliveries');
+ s.clear();
+ var rows = [['Job ID', 'Type', 'Delivered At', 'Verified Via', 'Reason']];
+ Object.keys(obj).forEach(function(k) { var r = obj[k]; rows.push([r.jobId, r.type, r.deliveredAt, r.verifiedVia || '', r.reason || '']); });
+ s.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+ s.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
 }
+
 function jsonResponse(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+ return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }`;
 
  let _autoPushTimer = null;
@@ -5536,7 +5506,7 @@ function jsonResponse(obj) {
 
  function scheduleAutoPush() {
  if (_autoPushTimer) clearTimeout(_autoPushTimer);
- _autoPushTimer = setTimeout(() => { if (state.loggedIn && navigator.onLine) pushToSheets(true); }, 1200);
+ _autoPushTimer = setTimeout(() => { pushToSheets(true); }, 1200);
  }
 
  function openSheetsGuideModal() {
@@ -5573,7 +5543,7 @@ function jsonResponse(obj) {
  }
 
  async function pushToSheets(silent = false) {
- if (!state.loggedIn) { if (!silent) toast('पहले लॉग इन करें, फिर Sync करें।', 'error'); return; }
+ if (!isAdmin()) { if (!silent) toast('सिर्फ़ Admin ही Google Sheets Sync कर सकते हैं।', 'error'); return; }
  const url = (DB.settings.sheetsSyncUrl || '').trim();
  if (!url) { if (!silent) toast('Add your Apps Script Web App URL first.', 'error'); return; }
  _syncState = 'syncing'; updateSyncPill();
@@ -5603,10 +5573,9 @@ function jsonResponse(obj) {
  }
 
  async function pullFromSheets(silent = false) {
- if (!state.loggedIn) { if (!silent) toast('पहले लॉग इन करें, फिर Sync करें।', 'error'); return; }
- if (silent && (state.view === 'new-job' || Date.now() - _lastLocalChangeAt < 15000)) return;
+ if (!silent && !isAdmin()) { toast('सिर्फ़ Admin ही Google Sheets Sync कर सकते हैं।', 'error'); return; }
  const urlInput = document.getElementById('set-sheets-url');
- const url = (urlInput ? urlInput.value : DB.settings.sheetsSyncUrl || '').trim();
+ const url = (urlInput ? urlInput.value : DB.settings.sheetsSyncUrl || '').trim().replace(/^https?:\/\//i, m => m.toLowerCase());
  if (!url || !url.startsWith('https://')) {
  toast('Please paste a valid HTTPS Apps Script Web App URL first.', 'error');
  return;
@@ -5614,98 +5583,70 @@ function jsonResponse(obj) {
  DB.settings.sheetsSyncUrl = url;
  _syncState = 'syncing'; updateSyncPill();
  try {
-   const metaUrl = new URL(url);
-   metaUrl.searchParams.set('part', 'meta');
-   const metaRes = await fetch(metaUrl.toString(), { method: 'GET', cache: 'no-store' });
-   const meta = await metaRes.json();
-
-   let cloudDB = null;
-   let updatedAt = '';
-
-   // Compatibility with an older deployed script that returns db in one response.
-   if (meta && meta.ok && meta.db) {
-     cloudDB = meta.db;
-     updatedAt = meta.updatedAt || '';
-   } else if (meta && meta.ok && meta.empty) {
-     _syncState = 'synced'; updateSyncPill();
-     if (!silent) toast('Google Sheet is empty right now — tap "Save & Push to Sheet" first.', 'info');
-     return;
-   } else if (meta && meta.ok && meta.chunked && Number.isInteger(Number(meta.chunks))) {
-     const chunks = [];
-     for (let i = 0; i < Number(meta.chunks); i++) {
-       const partUrl = new URL(url);
-       partUrl.searchParams.set('part', String(i));
-       const partRes = await fetch(partUrl.toString(), { method: 'GET', cache: 'no-store' });
-       const partData = await partRes.json();
-       if (!partData || !partData.ok || partData.part !== i || typeof partData.chunk !== 'string') {
-         throw new Error((partData && partData.error) || ('Cloud data chunk ' + (i + 1) + ' could not be read.'));
-       }
-       chunks.push(partData.chunk);
-     }
-     const raw = chunks.join('');
-     if (meta.totalChars && raw.length !== Number(meta.totalChars)) {
-       throw new Error('Cloud data is incomplete: expected ' + meta.totalChars + ' characters, received ' + raw.length + '.');
-     }
-     cloudDB = JSON.parse(raw);
-     updatedAt = meta.updatedAt || '';
-   } else {
-     throw new Error((meta && meta.error) || 'Unexpected response from Google Apps Script. Please redeploy the latest Code.gs.');
-   }
-
-   // Never replace a live booking form or recently edited local data.
-   if (silent && (state.view === 'new-job' || Date.now() - _lastLocalChangeAt < 15000)) return;
-   if (cloudDB) {
-     const localPhotos = DB.photos || {};
-     DB = {
-       ...createSeedDB(),
-       ...cloudDB,
-       settings: { ...DEFAULT_SETTINGS, ...(cloudDB.settings || {}), sheetsSyncUrl: url, sheetsAutoSync: DB.settings.sheetsAutoSync, sheetsLastSyncedAt: updatedAt || new Date().toISOString() },
-       photos: { ...localPhotos, ...(cloudDB.photos || {}) },
-       parts: Array.isArray(cloudDB.parts) ? cloudDB.parts : (DB.parts || []),
-       suppliers: Array.isArray(cloudDB.suppliers) ? cloudDB.suppliers : (DB.suppliers || []),
-       purchases: Array.isArray(cloudDB.purchases) ? cloudDB.purchases : (DB.purchases || []),
-       supplierPayments: Array.isArray(cloudDB.supplierPayments) ? cloudDB.supplierPayments : (DB.supplierPayments || []),
-       stockLogs: Array.isArray(cloudDB.stockLogs) ? cloudDB.stockLogs : (DB.stockLogs || []),
-       purchaseOrder: Array.isArray(cloudDB.purchaseOrder) ? cloudDB.purchaseOrder : (DB.purchaseOrder || []),
-       expenses: Array.isArray(cloudDB.expenses) ? cloudDB.expenses : (DB.expenses || []),
-       buyers: Array.isArray(cloudDB.buyers) ? cloudDB.buyers : (DB.buyers || []),
-       sales: Array.isArray(cloudDB.sales) ? cloudDB.sales : (DB.sales || []),
-       buyerPayments: Array.isArray(cloudDB.buyerPayments) ? cloudDB.buyerPayments : (DB.buyerPayments || [])
-     };
-     _syncState = 'synced';
-     saveDB(true);
-     if (!silent) {
-       toast(`Pulled ${DB.customers.length} customers & ${DB.jobs.length} jobs from Google Sheets!`);
-       renderApp();
-     } else {
-       const ae = document.activeElement;
-       const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
-       const modalOpen = Array.from(document.querySelectorAll('.fixed.inset-0')).some(el => !el.classList.contains('hidden'));
-       if (state.view !== 'new-job' && !isTyping && !modalOpen) renderApp();
-     }
-   }
+ const res = await fetch(url, { method: 'GET' });
+ const data = await res.json();
+ if (data && data.ok && data.db) {
+ const localPhotos = DB.photos || {};
+ DB = {
+ ...createSeedDB(),
+ ...data.db,
+ settings: {
+   ...DEFAULT_SETTINGS,
+   ...(data.db.settings || {}),
+   sheetsSyncUrl: (data.db.settings && data.db.settings.sheetsSyncUrl) ? data.db.settings.sheetsSyncUrl : url,
+   sheetsAutoSync: true,
+   sheetsLastSyncedAt: new Date().toISOString()
+ },
+ photos: { ...localPhotos, ...(data.db.photos || {}) },
+ parts: Array.isArray(data.db.parts) ? data.db.parts : (DB.parts || []),
+ suppliers: Array.isArray(data.db.suppliers) ? data.db.suppliers : (DB.suppliers || []),
+ purchases: Array.isArray(data.db.purchases) ? data.db.purchases : (DB.purchases || []),
+ supplierPayments: Array.isArray(data.db.supplierPayments) ? data.db.supplierPayments : (DB.supplierPayments || []),
+ stockLogs: Array.isArray(data.db.stockLogs) ? data.db.stockLogs : (DB.stockLogs || []),
+ purchaseOrder: Array.isArray(data.db.purchaseOrder) ? data.db.purchaseOrder : (DB.purchaseOrder || []),
+ expenses: Array.isArray(data.db.expenses) ? data.db.expenses : (DB.expenses || []),
+ buyers: Array.isArray(data.db.buyers) ? data.db.buyers : (DB.buyers || []),
+ sales: Array.isArray(data.db.sales) ? data.db.sales : (DB.sales || []),
+ buyerPayments: Array.isArray(data.db.buyerPayments) ? data.db.buyerPayments : (DB.buyerPayments || [])
+ };
+ _syncState = 'synced';
+ saveDB(true);
+ if (!silent) {
+ toast(`Pulled ${DB.customers.length} customers & ${DB.jobs.length} jobs from Google Sheets!`);
+ renderApp();
+ } else {
+ const ae = document.activeElement;
+ const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+ const modalOpen = Array.from(document.querySelectorAll('.fixed.inset-0')).some(el => !el.classList.contains('hidden'));
+ if (state.view !== 'new-job' && !isTyping && !modalOpen) renderApp();
+ }
+ } else if (data && data.empty) {
+ _syncState = 'synced'; updateSyncPill();
+ toast('Google Sheet is empty right now — tap "Save & Push to Sheet" first.', 'info');
+ } else {
+ _syncState = 'error'; updateSyncPill();
+ toast(data?.error || 'Could not pull data from Sheet.', 'error');
+ }
  } catch (err) {
-   _syncState = 'error'; updateSyncPill();
-   if (!silent) toast('Pull failed: ' + (err && err.message ? err.message : String(err)), 'error');
+ _syncState = 'error'; updateSyncPill();
+ toast('Could not reach Google Sheet URL. Ensure Web App access is set to "Anyone".', 'error');
  }
  }
 
 
  let _autoPollTimer = null;
- let _pullInFlight = false;
  function startAutoPoll() {
  stopAutoPoll();
  if (!DB.settings.sheetsSyncUrl || !DB.settings.sheetsAutoSync) return;
  _autoPollTimer = setInterval(() => {
- if (!state.loggedIn || !navigator.onLine || _pullInFlight) return;
+ if (!state.loggedIn || !navigator.onLine) return;
  // Do NOT overwrite or re-render while user is typing in any form, booking a job, or a modal is open
  const ae = document.activeElement;
  const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
  const modalOpen = Array.from(document.querySelectorAll('.fixed.inset-0')).some(el => !el.classList.contains('hidden'));
- if (state.view === 'new-job' || isTyping || modalOpen || Date.now() - _lastLocalChangeAt < 15000) return;
- _pullInFlight = true;
- Promise.resolve(pullFromSheets(true)).finally(() => { _pullInFlight = false; });
- }, 20000);
+ if (state.view === 'new-job' || isTyping || modalOpen) return;
+ pullFromSheets(true);
+ }, 60000);
  }
  function stopAutoPoll() {
  if (_autoPollTimer) { clearInterval(_autoPollTimer); _autoPollTimer = null; }
@@ -5715,6 +5656,9 @@ function jsonResponse(obj) {
  if (typeof populateLoginUsers === 'function') populateLoginUsers();
  renderApp();
  if (DB.settings.sheetsSyncUrl && navigator.onLine) {
+ pullFromSheets(true).then(() => {
+   if (typeof populateLoginUsers === 'function') populateLoginUsers();
+ });
  startAutoPoll();
  }
  
@@ -6105,7 +6049,7 @@ function jsonResponse(obj) {
 
 
  document.addEventListener('visibilitychange', () => {
- if (!document.hidden && state.loggedIn && DB.settings.sheetsSyncUrl && navigator.onLine) {
+ if (!document.hidden && state.loggedIn && isAdmin() && DB.settings.sheetsSyncUrl && navigator.onLine) {
  const ae = document.activeElement;
  const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
  if (state.view !== 'new-job' && !isTyping) pullFromSheets(true);
@@ -6423,7 +6367,7 @@ function jsonResponse(obj) {
 
  function renderBookingLightHelper() {
    const wrap = document.getElementById('bk-cust-fields-wrap');
-   if (!wrap || document.getElementById('bk-light-helper')) return;
+   return; // disabled in v1.8.8
    const div = document.createElement('div');
    div.id = 'bk-light-helper';
    div.className = 'sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 flex flex-wrap items-center gap-1.5';
@@ -6443,11 +6387,7 @@ function jsonResponse(obj) {
    saveBookingDraft();
  }
 
- const _origAttachViewListeners = attachViewListeners;
- attachViewListeners = function() {
-   _origAttachViewListeners();
-   if (state.view === 'new-job') renderBookingLightHelper();
- };
+ // Spelling Helper window removed in v1.8.8 as requested
 
 
  // =========================================================================
